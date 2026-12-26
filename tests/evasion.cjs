@@ -1,0 +1,79 @@
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const { pathToFileURL } = require("node:url");
+const path = require("node:path");
+(async () => {
+  const b = await chromium.launch({ channel: "chrome" });
+  try {
+    const p = await b.newPage({ viewport: { width: 1100, height: 720 } });
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e));
+    await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href);
+    await p.evaluate(() => {
+      rollRare = () => false;
+    });
+    await p.click("#begin");
+    await p.waitForFunction(() => !!impacts.steel);
+    const outcome = await p.evaluate(async () => {
+      const hits = [],
+        air = [];
+      const impact = impactSound,
+        wind = noise;
+      impactSound = (...args) => {
+        hits.push(args[0]);
+        impact(...args);
+      };
+      noise = (...args) => {
+        air.push(args[0]);
+        wind(...args);
+      };
+      const rates = [];
+      for (const round of [1, 0]) {
+        start(round);
+        rates.push(
+          Array.from({ length: 100 }, (_, i) =>
+            enemyEvades("late", i / 100),
+          ).filter(Boolean).length,
+        );
+      }
+      const mist = document.querySelector(".mist");
+      const before = getComputedStyle(mist).transform;
+      const decide = enemyEvades;
+      enemyEvades = (result) => decide(result, 0);
+      timing = async () => "late";
+      enemyTurn = async () => {};
+      mp = 5;
+      draw("");
+      await act(2);
+      const missState = [
+        life,
+        stagger,
+        hits.length,
+        air.includes(3400),
+        getComputedStyle(mist).transform !== before,
+      ];
+      timing = async () => "strike";
+      await act(0);
+      const landed = [life, stagger, hits.length > 0];
+      stagger = 100;
+      return [rates, missState, landed, enemyEvades("late")];
+    });
+    assert.deepEqual(outcome, [
+      [8, 15],
+      [135, 0, 0, true, true],
+      [101, 42, true],
+      false,
+    ]);
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.reload();
+    await p.waitForSelector("#begin:enabled");
+    assert.equal(await p.locator(".weather").count(), 0);
+    assert.deepEqual(errors, []);
+    console.log("Evasion, audio, moving mist and reduced motion passed");
+  } finally {
+    await b.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

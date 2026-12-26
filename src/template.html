@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RAVEN FIGHT</title>
+    <style>
+      @STYLES
+    </style>
+  </head>
+  <body>
+    <main class="opening">
+      <div id="titleScreen">
+        <div class="sigil" aria-hidden="true">✦</div>
+        <div role="heading" aria-level="1" class="wordmark">RAVEN <span>FIGHT</span></div>
+        <div class="subtitle">月蝕の橋</div>
+        <button id="begin" disabled>読み込み中…</button>
+        <button id="training"></button><button hidden id="gear"></button>
+        <button id="listen">♪　タップでタイトル曲を再生</button>
+      </div>
+      <header>
+        <strong>RAVEN FIGHT <em id="rank"></em></strong>
+        <span id="wave"></span>
+        <span id="turn"></span><div id="wearing"></div><button id="aim" disabled>◎ 精密射撃　F</button><button id="wing" disabled></button><button id="rush" hidden>ラッシュ X</button><div id="chainHint"></div>
+      </header>
+      <aside>
+        レイブン
+        <small></small>
+        <meter aria-label="レイブンのHP" max="120"></meter>
+        <label id="power"></label>
+        <button
+          id="ultimate"
+          disabled
+          title="追撃・回避・パリィ・跳躍を計4回成功させて発動"
+        >
+          <kbd>5</kbd>
+          <b id="moonName">月蝕</b>　
+          <span></span>
+        </button>
+      </aside>
+      <aside>
+        <span id="nameplate"></span>
+        <small></small>
+        <meter aria-label="敵のHP"></meter>
+        <div id="breakBar"><div id="breakFill"></div><span id="breakLabel"></span></div><label id="intent"></label>
+      </aside>
+      <section>
+        <div id="world">
+          <div id="sky"></div>
+          <figure id="hero" aria-label="レイブン"><canvas></canvas></figure>
+          <figure id="enemy"><canvas></canvas></figure>
+        </div>
+      </section>
+      <footer>
+        <p aria-live="polite" id="log"></p>
+        <nav>
+          <button>
+            <kbd>1</kbd>
+            <svg viewBox="0 0 24 24">
+              <path d="M7 15L18 3l4-1-1 5L10 18M4 12l9 9M2 22l6-6" />
+            </svg>
+            攻撃
+            <sub>24 ダメージ ・ MP +1</sub>
+          </button>
+          <button>
+            <kbd>2</kbd>
+            <svg viewBox="0 0 24 24">
+              <path d="M12 2L3 6q0 11 9 16 9-5 9-16ZM12 2v20" />
+            </svg>
+            防御
+            <sub>被害 80%減 ・ MP +2</sub>
+          </button>
+          <button>
+            <kbd>3</kbd>
+            <svg viewBox="0 0 24 24">
+              <path d="M2 21Q4 2 22 2Q20 20 6 17L18 6Z" />
+            </svg>
+            黒羽斬
+            <sub>70 ダメージ ・ MP −3</sub>
+          </button>
+          <button>
+            <kbd>4</kbd>
+            <svg viewBox="0 0 24 24">
+              <path d="M8 2h8v3h-2v4a7 7 0 1 1-4 0V5H8ZM5 15h14" />
+            </svg>
+            秘薬
+            <sub id="stock"></sub>
+          </button>
+        </nav>
+      </footer>
+      <div id="options">
+        <button id="sound" aria-pressed="true">音 ON</button>
+        <button id="guideButton">戦闘指南</button>
+      </div>
+      <div id="cut" hidden>
+        <span>
+          <b id="cutName">月蝕</b>
+          <small>ECLIPSE</small>
+        </span>
+      </div>
+      <button id="flurry" hidden></button><div id="finish"></div><div id="result" style="opacity:0"></div>
+      <div id="response" hidden>
+        <div id="pulseScore" hidden>
+          <div id="pulseSteps"><span></span><span></span><span></span></div>
+          <div id="pulseTotal" role="status"></div>
+        </div>
+        <div id="ring"></div>
+        <button data-action="strike">
+          追撃　Space
+          <span>成功で威力アップ</span>
+        </button>
+        <button data-action="dodge">
+          回避　Q
+          <span>ジャストでMP +1</span>
+        </button>
+        <button data-action="parry">
+          パリィ　E
+          <span>反撃 ・ MP +1</span>
+        </button>
+        <button data-action="jump">跳躍　Space<span>飛び越えて反撃</span></button><button data-action="reversal">反転　R<span>成功で大反撃</span></button>
+        <button data-action="pulse">月蝕　Space<span>輪を合わせる</span></button>
+        <div id="hint"></div>
+      </div>
+    </main>
+    <dialog>
+      <h1></h1>
+      <p></p>
+      <output id="stats"></output><div id="mastery"></div><div hidden id="loot"><div id="lootTitle"></div><div id="choices"></div></div>
+      <button hidden id="upgrade"></button>
+      <button id="again"></button>
+      <button id="home">タイトルへ戻る</button>
+      <button hidden id="hard">高難度「血月」に挑む</button>
+    </dialog>
+    <dialog id="scope" aria-label="精密射撃">
+      <div id="aimHeading">精密射撃<div id="aimInfo"></div></div>
+      <button id="returnAim">戻る　Esc</button>
+      <div id="sight">
+        <canvas id="quarry"></canvas>
+        <button class="mark" aria-label="頭を狙う">1</button>
+        <button class="mark" aria-label="胴を狙う">2</button>
+        <button class="mark" aria-label="腕を狙う">3</button>
+      </div>
+      <img id="gun" src="@PISTOL" alt="">
+      <div id="bullet"></div>
+      <div id="parts"><div id="partHint"></div>
+        <p>部位を選んで発射　◆　MP −1　通常行動は残ります</p>
+        <button class="part"><strong id="headName">1　頭</strong><span id="headEffect"></span></button>
+        <button class="part">2　胴<span id="bodyEffect"></span></button>
+        <button class="part">3　腕<span>次撃 −40%</span></button>
+      </div>
+    </dialog>
+    <dialog id="armory">
+       <h2>装備変更</h2><p>所持品から1つ選んで装備します。</p>
+       <div id="collection"></div><button id="closeGear">戻る</button>
+    </dialog>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">戦闘指南</h2>
+      <p><b>月蝕の3連撃</b><br>「今！」に合わせてSpaceか月蝕ボタンを1回ずつ入力。成功ごとに威力＋15。成功は高い響き、早押しは低い音が2回、遅れは下がる音。全段成功で特別な合図が鳴ります。</p>
+      <p><b>敵の回避</b><br>通常攻撃と黒羽斬はアイン・ウォルフが15％、モルグランが8％の確率で回避します。追撃成功時とブレイク中は必中です。</p>
+      <p><b>黒翼覚醒　W</b><br>追撃・パリィ・ジャスト回避・反転に合計4回成功すると発動可能。3行動の間、通常攻撃に半分の威力の追撃、黒羽斬に高速斬撃＋30、終ノ月蝕に＋45。射撃とラッシュは行動を消費しません。</p>
+      <p><b>ブレイクラッシュ　X</b><br>ブレイク中に一度、Xまたはラッシュで開始。2.5秒間にSpaceかボタン連打で最大8撃。次の攻撃の1.5倍補正は残ります。</p>
+      <p><b>金翼の希少種</b><br>各戦8%で現れる金色の強敵。HP＋20%、威力＋15%。勝利報酬で選んだ装備は金翼になり、装備中は同レベルの通常品の1.5倍（端数切り上げ）。強化後も金翼は残ります。</p>
+      <p><b>スキルチェイン</b><br>連続する自分の行動で発動。防御→攻撃でHP＋12、攻撃→黒羽斬で威力＋18、黒羽斬→月蝕で威力＋25。射撃・反撃は順番に含みません。</p>
+      <p><b>部位破壊と反転</b><br>同じ部位を2回撃つと破壊。角・王冠は特殊攻撃を封印、胴は以降の攻撃技のブレイク＋15、腕は以降の敵の威力を25%軽減。覚醒しても破壊は継続します。</p>
+      <p>4ターンごとの赤い大技は回避・パリィ不可。赤い輪が重なる瞬間に R または「反転」でパリィの4倍の反撃。MP＋2、月蝕ゲージ＋1。防御で失敗時の被害を抑えられます。</p>
+      <p><b>装備の習得</b><br>同じ装備を着けて累計3勝すると外してもLv.1相当の効果が残ります。装着時は装備レベルの効果が優先されます。</p>
+      <p><b>F　精密射撃</b><br>行動前に1回、MPを1使って発射。頭は通常攻撃の75%のダメージ、胴はブレイク＋35、腕は次撃を40%弱めます。射撃後も通常行動ができ、ブレイク倍率は消費しません。</p>
+      <p><b>Space　跳躍反撃</b><br>3ターンごとの薙ぎ払い（連撃なら最後の一撃）に青い合図が出たら、輪が重なる瞬間に跳躍。成功すると通常攻撃と同じダメージで反撃し、ブレイク＋32。回避とパリィも選べます。</p>
+      <p><b>ブレイク</b><br>攻撃で34、黒羽斬で42、月蝕で25、パリィで28蓄積。追撃成功でさらに8。100で次の攻撃技が1.5倍。自分の攻撃で崩すと敵の手番を飛ばせます。</p>
+      <p><b>連続パリィと覚醒</b><br>敵の連撃を全段パリィすると「黒翼返し」が発動。最後の反撃が3倍になります。ボスは残りHP半分以下で覚醒します。</p>
+      <p><b>戦利品</b><br>勝利ごとに3択から1つ選んで装備。重複するとレベルが上がり、タイトルで付け替えられます。選ばずに進むと報酬を見送ります。</p>
+      <p>
+        レイブンを操作し、橋を守る二体を倒そう。数字キーまたは画面のボタンで行動を選択。
+      </p>
+      <p>
+        <b>1 攻撃　2 防御　3 黒羽斬　4 秘薬</b>
+        <br />
+        攻撃と防御でMPを蓄え、黒羽斬で大ダメージ。防御はタイミングに失敗しても被害を約8割軽減。秘薬は2戦で2本まで。
+      </p>
+      <p>
+        <b>白い輪が金の輪に重なる瞬間</b>
+        <br />
+        自分の攻撃時は Space で追撃。敵の攻撃時は Q で回避。輪の重なりの前後80ミリ秒以内ならジャスト回避でMP＋1。E
+        でパリィ。パリィは判定が短い代わりに反撃とMP回復。連撃は一撃ごとに入力。
+      </p>
+      <p>
+        <b>5 月蝕</b>
+        <br />
+        追撃・回避・パリィ・跳躍の合計4回成功で解放。MP消費なし。3回の輪に合わせてSpaceか画面ボタンで入力し、80ダメージに成功ごとに15加算。成功回数とMPは次戦に引き継ぐ。
+      </p>
+      <p><b>ランクと強化</b><br>2連勝でランクが1上がり、敵のHPと攻撃力が増加。獲得した3ポイントは結果画面かタイトルで使えます。</p>
+      <label>
+        <input type="checkbox" id="assist" />
+        タイミング判定をゆるくする
+      </label>
+      <button id="resume">閉じる</button>
+    </dialog>
+    <dialog id="level" aria-labelledby="levelTitle">
+      <h2 id="levelTitle"></h2>
+      <p id="available"></p>
+      <div id="attributes"></div>
+      <p class="note">1ポイントで表示分上昇。未使用分は持ち越せます。確定後は変更できません。</p>
+      <button id="confirm">強化を確定</button>
+      <button id="cancel">変更せず戻る</button>
+    </dialog>
+    <div hidden id="storageWarning">保存できないため、強化はこのページを開いている間のみ有効です。</div>
+    <script>
+      @SCRIPT
+    </script>
+  </body>
+</html>
