@@ -6,7 +6,7 @@ const path = require("node:path");
 async function play(page) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error));
-  await page.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href);
+  await page.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
   const ready = () => page.waitForFunction(() => !busy);
   const state = () => page.evaluate(() => [hp, life, mp, t, charge]);
   // Send the key on the displayed frame, independent of browser automation latency.
@@ -26,6 +26,11 @@ async function play(page) {
   };
   const result = page.locator("dialog[open]");
   await page.evaluate(() => {
+    rollCritical = () => false;
+    rollGuard = () => false;
+    rollDrain = () => false;
+    rollRhythm = () => null;
+    rollFierce = () => false;
     rollRare = () => false;
     enemyEvades = () => false;
   });
@@ -84,22 +89,22 @@ async function play(page) {
       );
   await page.tap("#begin");
   await ready();
-  assert.deepEqual(await state(), [120, 135, 2, 0, 0]);
+  assert.deepEqual(await state(), [150, 180, 2, 0, 0]);
   await page.keyboard.press("f");
   await page.waitForSelector("#scope[open]");
   await page.keyboard.press("Escape");
   await page.tap("#guideButton");
   await page.keyboard.press("1");
-  assert.deepEqual(await state(), [120, 135, 2, 0, 0]);
+  assert.deepEqual(await state(), [150, 180, 2, 0, 0]);
   await page.tap("#resume");
   await command(1, "Space", "KeyE");
   await ready();
-  assert.deepEqual(await state(), [120, 86, 4, 1, 2]);
+  assert.deepEqual(await state(), [150, 127, 4, 1, 2]);
   assert.equal(await page.evaluate(() => tracks.battle.target), 0.26);
   await page.evaluate(() => {
     window.initialTrack = tracks.battle.source;
   });
-  await command(3, "Space");
+  await command(3, "Space", "Space");
   await result.waitFor();
   assert.equal(await page.evaluate(() => tracks.battle.target), 0.16);
   assert.equal(await page.locator("#choices button").count(), 3);
@@ -124,13 +129,13 @@ async function play(page) {
   );
   await command(2, "KeyQ");
   await ready();
-  assert.deepEqual(await state(), [120, 210, 4, 1, 4]);
+  assert.deepEqual(await state(), [150, 345, 4, 1, 4]);
   await command(1, "Space", "KeyE", "KeyQ");
   await ready();
-  assert.deepEqual(await state(), [120, 161, 5, 2, 4]);
+  assert.deepEqual(await state(), [150, 289, 5, 2, 4]);
   await command(5, "Space", "Space", "Space", "KeyQ");
   await ready();
-  assert.deepEqual(await state(), [120, 36, 5, 3, 1]);
+  assert.deepEqual(await state(), [150, 39, 5, 3, 1]);
   await command(3, "Space");
   await result.waitFor();
   assert.match(await result.innerText(), /完全勝利/);
@@ -141,10 +146,10 @@ async function play(page) {
   await page.tap("#confirm");
   assert.deepEqual(
     await page.evaluate(() => [progress.rank, points(), value(0), value(1)]),
-    [2, 1, 130, 26],
+    [2, 1, 162, 26],
   );
   await page.tap("#hard");
-  assert.deepEqual(await state(), [130, 309, 2, 0, 0]);
+  assert.deepEqual(await state(), [162, 420, 2, 0, 0]);
   // Start at the second encounter's heavy attack to cover its three separate hits.
   await page.evaluate(() => {
     start(1);
@@ -156,7 +161,7 @@ async function play(page) {
     document.querySelector("#log").textContent.includes("3 / 3"),
   );
   await ready();
-  assert.deepEqual(await state(), [115, 506, 4, 3, 0]);
+  assert.deepEqual(await state(), [147, 705, 4, 3, 0]);
   await page.evaluate(() => {
     hp = 1;
     draw("");
@@ -165,14 +170,19 @@ async function play(page) {
   await result.waitFor();
   assert.match(await result.innerText(), /敗北/);
   await page.tap("#hard");
-  assert.deepEqual(await state(), [130, 159, 2, 0, 0]);
+  assert.deepEqual(await state(), [162, 220, 2, 0, 0]);
   await page.reload();
   await page.evaluate(() => {
+    rollCritical = () => false;
+    rollGuard = () => false;
+    rollDrain = () => false;
+    rollRhythm = () => null;
+    rollFierce = () => false;
     rollRare = () => false;
     enemyEvades = () => false;
   });
   await page.tap("#begin");
-  assert.deepEqual(await state(), [130, 159, 2, 0, 0]);
+  assert.deepEqual(await state(), [162, 220, 2, 0, 0]);
   await page.evaluate(() => {
     start(1);
     return end(true);
@@ -196,13 +206,13 @@ async function play(page) {
   await ready();
   assert.deepEqual(
     await page.evaluate(() => [life, t, stagger]),
-    [142, 0, 100],
+    [140, 0, 100],
   );
   await page.evaluate(() => {
-    life = 194;
+    life = 219;
     draw("");
   });
-  await command(3, "Space", "KeyE", "KeyE");
+  await command(3, "Space", "Space", "KeyE", "KeyE");
   await page.waitForSelector(".finishing");
   await result.waitFor();
   assert.deepEqual(await page.evaluate(() => [awakened, life, stats.parry]), [
@@ -215,6 +225,11 @@ async function play(page) {
   assert.ok(item >= 0);
   await page.reload();
   await page.evaluate(() => {
+    rollCritical = () => false;
+    rollGuard = () => false;
+    rollDrain = () => false;
+    rollRhythm = () => null;
+    rollFierce = () => false;
     rollRare = () => false;
     enemyEvades = () => false;
   });
@@ -261,11 +276,11 @@ async function play(page) {
   assert.equal(await page.evaluate(() => damage), Math.round(incoming * 0.6));
   await command(2, "Space");
   await ready();
-  assert.deepEqual(await page.evaluate(() => [stats.jump, hp, t]), [1, 130, 3]);
+  assert.deepEqual(await page.evaluate(() => [stats.jump, hp, t]), [1, 162, 3]);
 
   await command(2, "KeyR");
   await ready();
-  assert.deepEqual(await page.evaluate(() => [hp, t]), [130, 4]);
+  assert.deepEqual(await page.evaluate(() => [hp, t]), [162, 4]);
   await page.evaluate(() => {
     start(1);
     t = 3;
@@ -290,6 +305,11 @@ async function play(page) {
   });
   await page.reload();
   await page.evaluate(() => {
+    rollCritical = () => false;
+    rollGuard = () => false;
+    rollDrain = () => false;
+    rollRhythm = () => null;
+    rollFierce = () => false;
     rollRare = () => false;
     enemyEvades = () => false;
   });

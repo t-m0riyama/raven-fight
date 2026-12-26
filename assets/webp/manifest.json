@@ -1,0 +1,114 @@
+{
+  "a.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "af411d3eb4f5a6ac3716181c64b2031d1c09eb148fa440810277a2d089a124fd"
+  },
+  "ballroom.webp": {
+    "options": "-near_lossless 60 -m 4",
+    "source": "4113dced77d5a1dc3af977fe4f501b0f35daccbe0c0da83ca753dd116144fd23"
+  },
+  "bg.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "5d8f1bc7f5bc56a4c89af6264a791497673b5bc6cd11173ca4e010a6fcf5e71b"
+  },
+  "claw.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "c4a60195ee129771891d667d9af7f968f4e2c9fa74a88bfd70294263f09ed955"
+  },
+  "cleave.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "bd6976f4202992b283a4ed07a94ab7e5c09be8a841f2912e06dff07f7d1d343f"
+  },
+  "dive.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "db683acdeb1f761c2a5be1f1a9561851c327e8249993de2a17a2d21f30fddd25"
+  },
+  "evade.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "aa173b7cac2c5c2eb9f4d28ba80030f0243133a0adddac9de5ecf2ff660a87f1"
+  },
+  "fire.webp": {
+    "options": "-lossless -m 4",
+    "source": "ae40acafe58e7d004ce6172527b92ee34184a5a8eac1dee6ae2177544bc4343b"
+  },
+  "golem.webp": {
+    "options": "-lossless -m 4",
+    "source": "610f11dd80ac34d5ea983d38d241b0214259c33f55cb0af8b8f164633dc5160f"
+  },
+  "guard.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "911204ecd33211543d9af08bf73d8782bc5c04d0c0ddea3b9feafea41801fb80"
+  },
+  "h.webp": {
+    "options": "-lossless -m 4",
+    "source": "e683c10f8c3285dfc4214cb18851b016ab4e01e6106cfb7cc7a061207b80d402"
+  },
+  "horizontal.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "a0fed99de3ff8908d5a7b989cb923d7da193f23bb07486d95a8bab0cdcdab611"
+  },
+  "kick.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "c956a30176b2c61075613784ec9444292930d472317cc78c1fe73e6521e49cb3"
+  },
+  "lava.webp": {
+    "options": "-lossless -m 4",
+    "source": "cd89d0c6fc8ac7f722c8798afd1de8db079007ab4fcd4ccac8648eb63fca86cd"
+  },
+  "m.webp": {
+    "options": "-lossless -m 4",
+    "source": "8e5505aa9250b999a6f4bbc8ba533ba2e19048ee999a13e2538367d02a2110c1"
+  },
+  "pact.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "6c44ec961902940424fe281ac0a58d0375717a307661aad247e7b36b109fa121"
+  },
+  "pinion.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "0bf81e67220794da911657a50280ef344f01b9bff7f62a5d11c0465c856ffd0b"
+  },
+  "pistol.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "8ae3e10161f5e62c744d847e69e4f9a02f1e8bd7c710da64dc0185b5fba09e44"
+  },
+  "punch.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "c7057661b384119839c7791c3770fd794b2eb097b76895e62b320bb0b771f468"
+  },
+  "quarry.webp": {
+    "options": "-near_lossless 60 -m 4",
+    "source": "ed71198f81c80906f6c1648d2689bbb054315560e2066ce28ee25a1b35c3c6c2"
+  },
+  "rapier.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "a30e968319ae7deb0e87f8ab43e94562227a432b485c385201f807423052bb85"
+  },
+  "rise.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "b528a8d4a0dbf8b9afd7b4d7f2b702125f0021606f9b9904d31aec3953f48bfb"
+  },
+  "throne.webp": {
+    "options": "-near_lossless 60 -m 4",
+    "source": "ddf4d1505711d7ef250433dfb69d7a34bdca36c7ed9695d0bb8b01928a1cc298"
+  },
+  "thrust.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "7a7609aa70cda2db11b89072e4bb8eab6c539942c4c5e5c095ff30266365ccfe"
+  },
+  "vampire.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "06886691b016b10cdc9dc8bd2eae5599478b11e30d7860528eabfd4d5e3fa0e5"
+  },
+  "wlunge.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "aa1535efc2e2d1bfd4a081bb7205f966b349676a3b76b864fe34b55c8e58d347"
+  },
+  "wslash.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "ec07f50378d4184603fe09098cffad5bb2c859dbbbce1d356873aaaea047205a"
+  },
+  "wstep.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "f8f2a380a57f6b36f1d238f1b437b5fbda5a73aa854e0dc4d0fbf823b4580dab"
+  }
+}

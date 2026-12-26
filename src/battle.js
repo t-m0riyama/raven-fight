@@ -1,13 +1,13 @@
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)],
-  buttons = [...all("nav button"), $("#ultimate")],
+  buttons = [...all("nav button"), $("#ultimate"), $("#pierce")],
   field = $("section"),
   hero = $("#hero"),
   enemy = $("#enemy"),
   modal = $("dialog"),
   wait = (n) => new Promise((r) => setTimeout(r, n));
 const foes = ["アイン・ウォルフ", "モルグラン"],
-  max = [135, 210],
+  max = [],
   moves = [
     ["斬撃", "双刃", "断罪"],
     ["爪撃", "咆哮", "王の一撃"],
@@ -24,6 +24,30 @@ let hp,
   stats;
 let night = false,
   hits = 1;
+const fullRoute = ["gald", "duel", "vesper", "boss"],
+  shortRoute = ["duel", "boss"];
+let route = location.search.includes("route=classic") ? shortRoute : fullRoute;
+let encounter = "duel",
+  armorBroken = false,
+  swarm = null,
+  swarmSeen = false,
+  thirst = 0,
+  runDamage = 0;
+const gald = () => encounter === "gald",
+  vampire = () => encounter === "vesper",
+  duel = () => encounter === "duel";
+const foeName = () => (gald() ? "ガルド" : vampire() ? "ヴェスパー" : foes[w]);
+const headPart = () =>
+  gald()
+    ? "頭部"
+    : vampire()
+      ? "首飾り"
+      : w
+        ? "王冠"
+        : wolfPlayer()
+          ? "帽子"
+          : "角";
+const roundIndex = () => route.indexOf(encounter);
 const guide = $("#guide");
 $("#guideButton").onclick = () => {
   if (!busy || main.classList.contains("opening")) {
@@ -34,7 +58,7 @@ $("#guideButton").onclick = () => {
 $("#resume").onclick = () => guide.close();
 const saveKey = "raven.moonbridge.v1";
 const attributes = [
-  ["最大HP", 120, 10],
+  ["最大HP", 150, 12],
   ["通常攻撃", 24, 2],
   ["黒羽斬", 70, 5],
   ["パリィ反撃", 15, 2],
@@ -49,10 +73,150 @@ try {
     Array.isArray(saved.spent) &&
     saved.spent.length === 4 &&
     saved.spent.every((x) => Number.isSafeInteger(x) && x >= 0) &&
-    saved.spent.reduce((a, b) => a + b, 0) <= (saved.rank - 1) * 3
+    Number.isSafeInteger(saved.fullWins ?? 0) &&
+    (saved.fullWins ?? 0) >= 0 &&
+    (saved.fullWins ?? 0) < saved.rank &&
+    saved.spent.reduce((a, b) => a + b, 0) <=
+      (saved.rank - 1) * 3 + (saved.fullWins ?? 0)
   )
     progress = saved;
 } catch {}
+
+progress.fullWins ??= 0;
+const trophies = [
+  [
+    "shell",
+    "岩砕き",
+    "ガルドの装甲を破壊して勝利",
+    () => gald() && armorBroken,
+  ],
+  [
+    "silent",
+    "火山の沈黙",
+    "ガルドが攻撃する前に倒す",
+    () => gald() && !stats.attacked,
+  ],
+  [
+    "hunter",
+    "蝙蝠狩り",
+    "蝙蝠の本体を撃ち落として勝利",
+    () => vampire() && stats.batShot,
+  ],
+  [
+    "bloodless",
+    "血を許さぬ者",
+    "吸血を許さず夜伯に勝利",
+    () => vampire() && !thirst,
+  ],
+  ["dawn", "暁の到来", "夜伯ヴェスパーを倒す", () => vampire()],
+  ["conquer", "月蝕の征服者", "4連戦を制覇", () => w && route === fullRoute],
+  [
+    "perfectRun",
+    "完全無欠",
+    "4連戦を無傷で制覇",
+    () => w && route === fullRoute && !runDamage,
+  ],
+  ["first", "初陣", "第1戦で勝利", () => roundIndex() === 0],
+  ["bridge", "月蝕の橋", "連戦を制覇", () => !!w],
+  ["untouched", "無傷の帰還", "被ダメージ0で勝利", () => !stats.taken],
+  ["parry", "剣舞", "1戦でパリィに3回成功して勝利", () => stats.parry >= 3],
+  [
+    "stop",
+    "流れを断つ",
+    "ブレイクで敵の連撃を中断して勝利",
+    () => stats.stops > 0,
+  ],
+  ["moon", "皆既月蝕", "奥義の入力に全段成功して勝利", () => stats.perfectMoon],
+  ["rare", "異彩の狩人", "レア個体を撃破", () => rare],
+  ["master", "達人", "9,000点以上で勝利", (score) => score >= 9000],
+  ["wolf", "正義の狩人", "ウォルフで連戦を制覇", () => w && wolfPlayer()],
+  ["night", "血月", "血月で連戦を制覇", () => w && night],
+  ["king", "王殺し", "覇王種を撃破", () => sovereign],
+];
+// Only an existing save from the original trophy system carries the early unlock.
+if (progress.legacyWolf === undefined)
+  progress.legacyWolf =
+    Array.isArray(progress.trophies) && progress.trophies.includes("bridge");
+const wolfUnlocked = () => progress.rank >= 10 || progress.legacyWolf;
+const milestones = () => Math.floor(progress.rank / 10);
+const milestoneName = (rank) =>
+  (rank === 10
+    ? "悪魔との契約"
+    : rank % 100 === 0
+      ? "百戦錬磨"
+      : "月蝕の踏破者") +
+  "　RANK " +
+  rank;
+const trophyCount = () =>
+  progress.trophies.length +
+  milestones() +
+  "/" +
+  (trophies.length + milestones() + 1);
+const hasTrophy = (id) => progress.trophies.includes(id);
+progress.trophies = trophies
+  .filter(
+    ([id]) =>
+      (Array.isArray(progress.trophies) && progress.trophies.includes(id)) ||
+      (progress.rank > 1 && ["first", "bridge"].includes(id)),
+  )
+  .map(([id]) => id);
+const wolfPlayer = () => wolfUnlocked() && progress.fighter === "wolf";
+const playerName = () => (wolfPlayer() ? "アイン・ウォルフ" : "レイブン");
+function award(score) {
+  const fresh = trophies.filter(
+    ([id, , , test]) => !hasTrophy(id) && test(score),
+  );
+  const names = fresh.map(([, name]) => name);
+  // The result screen is evaluated before the boss victory increments rank.
+  const nextRank = progress.rank + 1;
+  if (w && nextRank % 10 === 0)
+    names.push(
+      milestoneName(nextRank) +
+        (nextRank === 10 && !wolfUnlocked() ? "（アイン・ウォルフ解放）" : ""),
+    );
+  if (!names.length) return;
+  progress.trophies.push(...fresh.map(([id]) => id));
+  save();
+  $("#earned").hidden = false;
+  $("#earned").textContent = "🏆 " + names.join(" ／ ");
+}
+$("#trophies").onclick = () => {
+  $("#hall h2").textContent = "トロフィー　" + trophyCount();
+  $("#wolfChoice").disabled = !wolfUnlocked();
+  $("#unlock").textContent = wolfUnlocked()
+    ? "足払い → 魔角三連斬で威力＋30。断罪乱舞の成功でMP回復。"
+    : "ランク10到達でアイン・ウォルフ解放（現在 " + progress.rank + " / 10）";
+  const ranks = Array.from({ length: milestones() + 1 }, (_, i) => {
+    const rank = (milestones() + 1 - i) * 10;
+    return [
+      milestoneName(rank),
+      "ランク" + rank + "に到達",
+      progress.rank >= rank,
+    ];
+  });
+  $("#trophyList").replaceChildren(
+    ...[
+      ...ranks,
+      ...trophies.map(([id, name, goal]) => [name, goal, hasTrophy(id)]),
+    ].map(([name, goal, won]) => {
+      const row = document.createElement("div"),
+        title = document.createElement("b");
+      title.textContent = (won ? "🏆 " : "◇ ") + name;
+      row.classList.toggle("won", won);
+      row.append(title, goal);
+      return row;
+    }),
+  );
+  $("#hall").showModal();
+};
+$("#closeHall").onclick = () => $("#hall").close();
+for (const id of ["wolf", "raven"])
+  $("#" + id + "Choice").onclick = () => {
+    progress.fighter = id;
+    save();
+    $("#hall").close();
+    showTitle();
+  };
 function save() {
   try {
     localStorage.setItem(saveKey, JSON.stringify(progress));
@@ -65,22 +229,76 @@ const relics = [
   ["牙", "狼牙の短剣", "通常攻撃", 5],
   ["羽", "夜羽の外套", "黒羽斬", 10],
   ["鏡", "銀鏡の盾", "パリィ反撃", 5],
-  ["鎚", "破城の指輪", "ブレイク加算", 9],
+  ["鎚", "破城の指輪", "ブレイク加算（1手1回）", 9],
   ["月", "月蝕の印", "月蝕", 20],
   ["雫", "緋色の小瓶", "秘薬の回復量", 20],
 ];
-let rare = false,
+let sovereign = false,
+  rare = false,
   wings = 0,
   feathers = 0,
   rushed = false,
   rushTap = null;
-function rollRare() {
-  return Math.random() < 0.08;
+// Mutually exclusive bands in thousandths. Sovereign ranks skip this draw.
+const variants = [
+  {
+    id: "gold",
+    name: "金翼",
+    weight: 80,
+    hp: 120,
+    power: 115,
+    color: "#ffda75",
+    levels: 1,
+  },
+  {
+    id: "ice",
+    name: "氷晶",
+    weight: 30,
+    hp: 125,
+    power: 115,
+    color: "#94efff",
+    levels: 2,
+    guard: 0.45,
+  },
+  {
+    id: "fire",
+    name: "紅蓮",
+    weight: 10,
+    hp: 130,
+    power: 120,
+    color: "#ff7545",
+    levels: 3,
+    combo: 0.55,
+  },
+  {
+    id: "shade",
+    name: "幽冥",
+    weight: 5,
+    hp: 135,
+    power: 125,
+    color: "#c6a1ff",
+    levels: 4,
+    drain: 0.45,
+  },
+];
+function rollRare(roll = Math.random()) {
+  let ticket = Math.floor(roll * 1000);
+  for (const variant of variants) {
+    if (ticket < variant.weight) return variant;
+    ticket -= variant.weight;
+  }
+  return null;
 }
 progress.gold = relics.map((_, i) => progress.gold?.[i] === true);
 const relicName = (i) => (progress.gold[i] ? "✦ 金翼・" : "") + relics[i][1];
-const relicPower = (i, level, gold) =>
-  Math.ceil(relics[i][3] * level * (gold ? 1.5 : 1));
+function relicPower(i, level, gold) {
+  if (!level) return 0;
+  const power =
+    i === 3
+      ? Math.min(18, 9 + Math.floor(3 * Math.log2(level)))
+      : relics[i][3] * level;
+  return Math.ceil(power * (gold ? 1.5 : 1));
+}
 const owned = progress.relics;
 progress.relics = relics.map((_, i) =>
   Number.isSafeInteger(owned?.[i]) && owned[i] > 0 ? owned[i] : 0,
@@ -123,8 +341,8 @@ function gearLabels() {
 }
 function gearCard(i, reward) {
   const [mark, name, description] = relics[i];
-  const gold = progress.gold[i] || (reward && rare);
-  const level = progress.relics[i] + Number(reward);
+  const gold = progress.gold[i] || (reward && (!!rare || sovereign));
+  const level = progress.relics[i] + (reward ? (rare?.levels ?? 1) : 0);
   const b = document.createElement("button");
   b.classList.toggle("gilded", gold);
   b.innerHTML =
@@ -171,38 +389,313 @@ function rewards(win) {
   const choices = $("#choices");
   choices.replaceChildren();
   if (!win) return;
-  $("#lootTitle").textContent = rare
-    ? "✦ 金翼装備　威力 ×1.5　◆　1つ選択"
-    : "戦利品　◆　1つ選んで装備";
+  $("#lootTitle").textContent =
+    rare?.levels > 1
+      ? rare.name + " 討伐　金翼装備 Lv.＋" + rare.levels + "　◆　1つ選択"
+      : rare || sovereign
+        ? "✦ 金翼装備　威力 ×1.5　◆　1つ選択"
+        : "戦利品　◆　1つ選んで装備";
   const pool = relics.map((_, i) => i);
   for (let j = 0; j < 3; j++) {
     const [i] = pool.splice(Math.floor(Math.random() * pool.length), 1);
     choices.append(gearCard(i, true));
   }
 }
+let ravenStagger = 0,
+  ringUsed = false;
+const resistance = () => Math.min(25, Math.max(0, progress.rank - 3));
+function pressureGain(base) {
+  const flat = ringUsed ? 0 : bonus(3);
+  return Math.round(
+    (((base + flat) * (100 - resistance())) / 100) * (gald() ? 1.5 : 1),
+  );
+}
+function applyPressure(base) {
+  if (stagger === 100 || !base) return false;
+  stagger = Math.min(100, stagger + pressureGain(base));
+  ringUsed = true;
+  if (stagger !== 100) return false;
+  guardedTurn = false;
+  stats.breaks++;
+  if (gald() && !armorBroken) {
+    armorBroken = true;
+    scatterMonster(16);
+    enemy.firstElementChild.replaceWith(sprites[19]);
+    main.classList.add("molten");
+    spark(enemy, "#ff5821");
+    shatter();
+    tone(118, 25, 1, 0.36);
+  }
+  if (swarm) disperse();
+  return true;
+}
+function steadyRaven(amount) {
+  ravenStagger = Math.max(0, ravenStagger - amount);
+}
+function ravenPressure(count, index) {
+  if (danger() || (sweep() && index === count - 1)) return 45;
+  return count > 1 ? 20 : 30;
+}
+function drawRavenStagger() {
+  const bar = $("#ravenBreak");
+  let projected = ravenStagger;
+  for (let j = 0; j < hits; j++) projected += ravenPressure(hits, j);
+  const risk = projected >= 100 && !interrupted;
+  bar.classList.toggle("risk", risk);
+  bar.classList.toggle("high", ravenStagger >= 60);
+  bar.setAttribute("aria-valuenow", ravenStagger);
+  $("#ravenFill").style.width = ravenStagger + "%";
+  $("#ravenLabel").textContent =
+    ravenStagger === 100
+      ? "BREAK ×1.5"
+      : (risk ? "危険　" : "BREAK　") + ravenStagger + " / 100";
+}
 let stagger = 0,
   awakened = false;
 let previousSkill = null,
   partHits = [0, 0, 0];
 const brokenPart = (i) => partHits[i] >= 2;
-const danger = () => t % 4 === 3 && !brokenPart(0);
+// Roll once per incoming turn. Redraws, aiming and skipped turns keep the forecast.
+let guardedTurn = false,
+  guardRecovered = false,
+  drainTurn = false;
+function rollDrain() {
+  return Math.random() < (rare?.drain ?? 0.2);
+}
+function draining() {
+  return (
+    drainTurn &&
+    !danger() &&
+    !sweep() &&
+    !fierce() &&
+    !enemyGuarding() &&
+    !interrupted &&
+    stagger < 100
+  );
+}
+function recoverEnemy(amount, reason) {
+  if (!life || !stagger || stagger === 100) return 0;
+  const recovered = Math.min(amount, stagger);
+  stagger -= recovered;
+  const flash = document.createElement("div");
+  flash.className = "recoveryText";
+  flash.textContent = reason + "　体勢回復 −" + recovered;
+  main.append(flash);
+  flash.animate(
+    reducedMotion.matches
+      ? [{ opacity: 1 }, { opacity: 0 }]
+      : [
+          { opacity: 0, translate: "0 8px" },
+          { opacity: 1, offset: 0.12 },
+          { opacity: 1, offset: 0.74 },
+          { opacity: 0, translate: "0 -18px" },
+        ],
+    1250,
+  ).onfinish = () => flash.remove();
+  tone(290, 670, 0.34, 0.075);
+  if (!reducedMotion.matches) {
+    $("#breakBar").animate(
+      [{ boxShadow: "0 0 20px #48ffc4" }, { boxShadow: "none" }],
+      670,
+    );
+    for (let i = 0; i < 12; i++) {
+      const mote = document.createElement("span");
+      mote.className = "recoveryMote";
+      enemy.append(mote);
+      const a = (i * Math.PI) / 6;
+      mote.animate(
+        [
+          {
+            opacity: 0,
+            transform:
+              "translate(" +
+              Math.cos(a) * 120 +
+              "px," +
+              Math.sin(a) * 120 +
+              "px)",
+          },
+          { opacity: 1, offset: 0.35 },
+          { opacity: 0, transform: "scale(.35)" },
+        ],
+        { duration: 570, delay: i * 16, easing: "ease-in" },
+      ).onfinish = () => mote.remove();
+    }
+  }
+  return recovered;
+}
+function recoverGuard() {
+  if (!enemyGuarding() || guardRecovered || !life) return;
+  guardRecovered = true;
+  recoverEnemy(15, "防御");
+}
+
+function rollGuard() {
+  return Math.random() < (rare?.guard ?? 0.25);
+}
+const enemyGuarding = () =>
+  guardedTurn && stagger < 100 && !danger() && !sweep();
+const guardedDamage = (n) =>
+  gald()
+    ? Math.round(n * (armorBroken ? 1.3 : 0.7))
+    : enemyGuarding()
+      ? Math.round(n * 0.65)
+      : n;
+const evasionRate = () =>
+  (vampire() ? 20 : w ? 8 : 15) + (enemyGuarding() ? 15 : 0);
+let fierceTurn = false,
+  rhythm = null;
+const beats = {
+  速: { duration: 690, gap: 135 },
+  溜: { duration: 1640, gap: 460 },
+  斬: { duration: 1080, gap: 240 },
+};
+function rollRhythm() {
+  if (Math.random() >= (sovereign ? 0.5 : (rare?.combo ?? 0.25))) return null;
+  const patterns = ["速溜速", "溜速速", "斬速溜"];
+  return patterns[Math.floor(Math.random() * patterns.length)];
+}
+const comboActive = () => !!rhythm && !sweep() && !danger();
+function forecast() {
+  if (gald() || vampire()) {
+    guardedTurn = drainTurn = false;
+    rhythm = null;
+    fierceTurn = gald()
+      ? t % 4 === 1 && !brokenPart(0)
+        ? "dodge"
+        : false
+      : swarm
+        ? false
+        : ["dodge", "parry", false, false][t % 4];
+    return;
+  }
+  fierceTurn = rollFierce();
+  rhythm = rollRhythm();
+  guardedTurn = stagger < 100 && !danger() && !sweep() && rollGuard();
+  drainTurn =
+    !danger() && !sweep() && !fierceTurn && !guardedTurn && rollDrain();
+}
+function rollFierce() {
+  const roll = Math.random();
+  return roll < 0.2 ? "dodge" : roll < 0.35 ? "parry" : false;
+}
+function rollFeint() {
+  return !gald() && !vampire() && progress.rank >= 20 && Math.random() < 0.1;
+}
+function rollCounter() {
+  return !gald() && !vampire() && progress.rank >= 40 && Math.random() < 0.05;
+}
+const parryOnly = () => fierce() && fierceTurn === "parry";
+function rollCritical() {
+  return Math.random() < 0.15;
+}
+const fierce = () => fierceTurn && !danger() && !sweep() && hitCount() > 0;
+const criticalDamage = (n, critical) => (critical ? Math.round(n * 1.5) : n);
+const danger = () => !gald() && !swarm && t % 4 === 3 && !brokenPart(0);
 const chains = {
   "1-0": ["返し拳", 12],
   "0-2": ["影連斬", 18],
   "2-4": ["紅月蝕", 25],
 };
-const linkFor = (i) => chains[previousSkill + "-" + i];
+const wolfChains = {
+  "5-2": ["狩人の刻印", 30],
+  "2-4": ["審判の鐘", 25],
+  "1-0": ["返し突き", 12],
+};
+const linkFor = (i) =>
+  (wolfPlayer() ? wolfChains : chains)[previousSkill + "-" + i];
+const ultimateName = () =>
+  wolfPlayer()
+    ? wings
+      ? "極・断罪乱舞"
+      : "断罪乱舞"
+    : wings
+      ? "終ノ月蝕"
+      : "月蝕";
+const spirit = () => (wolfPlayer() ? "魔角" : "黒翼");
+
 const chainPower = (i) => linkFor(i)?.[1] || 0;
 const moveName = () =>
-  danger()
-    ? w
-      ? "王の処刑"
-      : "死の宣告"
-    : awakened
-      ? ["獄炎双爪", "灰燼三連", "落日"][t % 3]
-      : moves[w][t % 3];
+  gald()
+    ? ["岩拳", brokenPart(0) ? "岩拳" : "熔岩吐息", "地砕", "崩落"][t % 4]
+    : vampire()
+      ? swarm
+        ? "蝙蝠乱舞"
+        : danger()
+          ? "血の晩餐"
+          : ["吸血", "紅蓮の牙", "血爪", "血爪"][t % 4]
+      : danger()
+        ? w
+          ? "王の処刑"
+          : "死の宣告"
+        : awakened
+          ? ["獄炎双爪", "灰燼三連", "落日"][t % 3]
+          : moves[w][t % 3];
+const ravenBreakPower = { 0: 34, 2: 24, 5: 50 },
+  wolfBreakPower = { 0: 26, 2: 36, 5: 55 };
+const breakPower = (i) => (wolfPlayer() ? wolfBreakPower : ravenBreakPower)[i];
+const lastStand = () => hp > 0 && hp <= value(0) * 0.3;
+const lowName = () =>
+  wolfPlayer()
+    ? lastStand()
+      ? "贖罪斬"
+      : "足払い"
+    : lastStand()
+      ? "吸命斬"
+      : "崩し突き";
+const thrustDamage = () =>
+  Math.round(skillDamage(1) * 1.5) + (wolfPlayer() ? 6 : 0);
+const breakText = (i) =>
+  " 崩" +
+  (stagger === 100
+    ? 0
+    : pressureGain(breakPower(i) + (brokenPart(1) ? 15 : 0)));
 const skillDamage = (i) => value(i) + bonus(i - 1);
+// Eclipse always hits. Even a missed sequence matches a fully linked Black Feather
+// with its timed follow-up, before multipliers shared by both attacks.
+const featherFollowUp = 24;
+const pulseBonus = () => Math.max(30, Math.ceil(skillDamage(2) * 0.3));
+function eclipseDamage(successes) {
+  return (
+    skillDamage(2) +
+    chains["0-2"][1] +
+    featherFollowUp +
+    bonus(4) +
+    chainPower(4) +
+    (wings ? 45 : 0) +
+    successes * pulseBonus()
+  );
+}
+let heat = 0;
+const heatBonus = () => Math.round(heat * 0.4);
+const heatRisk = () => Math.round(heat * 0.3);
+const heatDamage = (n) => Math.round((n * (100 + heatBonus())) / 100);
+function setHeat(next) {
+  const old = heat;
+  heat = Math.max(0, Math.min(100, next));
+  const level = heat === 100 ? "max" : heat >= 50 ? "hot" : "cool";
+  main.dataset.heat = level;
+  $("#heatFill").style.width = heat + "%";
+  const label =
+    "HEAT " + heat + "　与+" + heatBonus() + "%　被+" + heatRisk() + "%";
+  $("#heatText").textContent = label;
+  $("#heat").setAttribute("aria-valuenow", heat);
+  $("#heat").setAttribute("aria-valuetext", label);
+  if ((old < 50 && heat >= 50) || (old < 100 && heat === 100)) {
+    const maxed = heat === 100;
+    spark(hero, maxed ? "#ffed85" : "#ff8738");
+    tone(135, maxed ? 720 : 410, 0.32, 0.13, "triangle");
+    effect(hero, maxed ? "HEAT MAX" : "HEAT UP", "#ffce79");
+  }
+}
+function judgeHeat(success) {
+  setHeat(heat + (success ? 15 : -20));
+}
 const amplified = (n) => (stagger === 100 ? Math.round(n * 1.5) : n);
+function enemyDamage(base, critical = false, counter = false) {
+  return heatDamage(
+    guardedDamage(criticalDamage(counter ? base : amplified(base), critical)),
+  );
+}
 function gainWing() {
   if (!wings) feathers = Math.min(4, feathers + 1);
 }
@@ -213,33 +706,74 @@ wingButton.onclick = () => {
   if (busy || feathers < 4 || wings) return;
   wings = 3;
   feathers = 0;
-  announce("黒翼覚醒");
-  if (!reducedMotion.matches)
-    for (let i = 0; i < 18; i++) {
+  announce(spirit() + "覚醒");
+  draw(spirit() + "覚醒　◆　3行動の間、攻撃技を強化");
+  const pact = wolfPlayer();
+  tone(pact ? 116 : 168, 38, 0.78, 0.26, "triangle");
+  noise(pact ? 450 : 1700, 110, 0.68, 0.24);
+  if (!reducedMotion.matches) {
+    camera(
+      [
+        [0, 0, 0, 1, 0],
+        [0.18, 4, 1, 1.14, -1],
+        [0.46, 2, 0, 1.07, 0.5],
+        [1, 0, 0, 1, 0],
+      ],
+      950,
+    );
+    $("#sky").animate(
+      [{ opacity: 1 }, { opacity: 0.39, offset: 0.22 }, { opacity: 1 }],
+      1100,
+    );
+    spark(hero, pact ? "#73fff7" : "#88baff", 50, pact ? 12 : 38);
+    for (let i = 0; i < 26; i++) {
       const plume = document.createElement("span");
       plume.className = "plume";
       hero.append(plume);
+      const side = i % 2 ? 1 : -1,
+        spread = side * (6 + Math.random() * 20);
+      const angle = side * (30 + Math.random() * 90);
       plume.animate(
         [
-          { transform: "rotate(20deg)" },
+          { opacity: 0, transform: "rotate(" + angle + "deg)" },
+          { opacity: 1, offset: 0.22 },
+          {
+            opacity: 0.85,
+            transform:
+              "translate(" +
+              spread * 0.78 +
+              "vw,-" +
+              (10 + Math.random() * 29) +
+              "vh) rotate(" +
+              angle * 2 +
+              "deg)",
+            offset: 0.55,
+          },
           {
             opacity: 0,
             transform:
               "translate(" +
-              (Math.random() - 0.5) * 42 +
-              "vw,-45vh) rotate(" +
-              Math.random() * 420 +
+              spread +
+              "vw," +
+              (pact ? -45 : 8) +
+              "vh) rotate(" +
+              angle * 4 +
               "deg)",
           },
         ],
-        { duration: 950 + i * 30, delay: i * 12 },
+        {
+          duration: 1050 + Math.random() * 850,
+          delay: Math.random() * 180,
+          easing: "cubic-bezier(.15,.65,.46,1)",
+        },
       ).onfinish = () => plume.remove();
     }
-  spark(hero, "#73edff");
-  tone(80, 660, 1.3, 0.23, "triangle");
-  draw("黒翼覚醒　◆　3行動の間、攻撃技を強化");
+  }
   updateMusic();
 };
+// Seven regular hits and a triple-strength finisher. Scale with either build.
+const rushPower = () =>
+  heatDamage(Math.ceil(Math.max(skillDamage(1) / 5, skillDamage(2) / 14)));
 rushButton.onclick = async () => {
   if (busy || rushed || stagger !== 100) return;
   busy = rushed = true;
@@ -248,6 +782,7 @@ rushButton.onclick = async () => {
   flurry.hidden = false;
   let count = 0,
     total = 0;
+  const power = rushPower();
   const duration = $("#assist").checked ? 4000 : 2500;
   const clock = flurry.animate(
     [{ backgroundSize: "100% 100%" }, { backgroundSize: "0% 100%" }],
@@ -258,10 +793,25 @@ rushButton.onclick = async () => {
     const timer = setTimeout(resolve, duration);
     rushTap = () => {
       if (count >= 8 || !life) return;
-      const amount = Math.min(life, Math.ceil(skillDamage(1) / 6));
+      const amount = Math.min(life, power * (count === 7 ? 3 : 1));
       life -= amount;
       total += amount;
       count++;
+      if (count === 4) {
+        if (mp < 5) {
+          mp++;
+          effect(hero, "MP +1", "#80e9ff");
+        }
+        tone(390, 740, 0.18);
+      }
+      if (count === 8) {
+        if (charge < 4) {
+          charge++;
+          effect(hero, (wolfPlayer() ? "乱舞" : "月蝕") + " +1", "#ffe7a1");
+        }
+        spark(enemy, "#ffda78");
+        tone(105, 31, 0.35, 0.24, "triangle");
+      }
       bladeTrail(enemy, ["rise", "cleave", "sweepCut"][count % 3], "#7efaff");
       spark(enemy, "#96edff", 28 + Math.random() * 44, 32 + Math.random() * 32);
       impactSound("slash", count === 8, count < 8);
@@ -276,7 +826,7 @@ rushButton.onclick = async () => {
   rushTap = null;
   clock.cancel();
   flurry.hidden = true;
-  announce(count + " HIT　−" + total);
+  announce((count === 8 ? "FULL RUSH　" : count + " HIT　") + "−" + total);
   if (!life) {
     await finishingBlow();
     return end(true);
@@ -291,31 +841,61 @@ function updateCombatPanel() {
   main.classList.toggle("wings", wings > 0);
   wingButton.disabled = busy || feathers < 4 || !!wings;
   wingButton.textContent = wings
-    ? "黒翼覚醒　残り " + wings
+    ? spirit() + "覚醒　残り " + wings
     : feathers === 4
-      ? "黒翼覚醒 W"
-      : "黒翼　" + "◆".repeat(feathers) + "◇".repeat(4 - feathers);
+      ? spirit() + "覚醒 W"
+      : spirit() + "　" + "◆".repeat(feathers) + "◇".repeat(4 - feathers);
+  rushButton.textContent = "ラッシュ X　最大" + rushPower() * 10;
   rushButton.hidden = busy || rushed || stagger !== 100;
-  $("#moonName").textContent = wings ? "終ノ月蝕" : "月蝕";
+  $("#moonName").textContent = ultimateName();
 
-  const hint = ["黒羽斬 ＋18", "攻撃でHP＋12", "月蝕 ＋25"][previousSkill];
+  const hint = wolfPlayer()
+    ? { 1: "速突きでHP＋12", 2: "乱舞 ＋25", 5: "魔角三連斬 ＋30" }[previousSkill]
+    : ["黒羽斬 ＋18", "攻撃でHP＋12", "月蝕 ＋25"][previousSkill];
   $("#chainHint").textContent = hint ? "連携　" + hint : "";
+  drawRavenStagger();
+  buttons[1].querySelector("sub").textContent = ravenStagger
+    ? "体勢回復 " + Math.min(35, ravenStagger) + " ・ MP +2"
+    : "被害 80%減 ・ MP +2";
   $("#breakFill").style.width = stagger + "%";
   $("#breakLabel").textContent =
-    stagger === 100 ? "BREAK  ×1.5" : "BREAK  " + stagger + " / 100";
+    stagger === 100
+      ? "BREAK  ×1.5"
+      : "BREAK  " +
+        stagger +
+        " / 100" +
+        (resistance() ? "　耐性" + resistance() + "%" : "");
   main.classList.toggle("broken", stagger === 100);
+  const previousPose = enemy.querySelector(".down");
+  const down = stagger === 100 ? downPoses[downKey()].image : null;
+  if (previousPose !== down) {
+    previousPose?.remove();
+    if (down) enemy.append(down);
+  }
   buttons[0].querySelector("sub").textContent =
-    amplified(skillDamage(1)) + (wings ? " ＋追撃" : "") + " ダメージ ・ MP +1";
+    enemyDamage(skillDamage(1)) +
+    (wings ? " ＋追撃" : "") +
+    breakText(0) +
+    " MP+1";
   buttons[2].querySelector("sub").textContent =
-    amplified(skillDamage(2) + chainPower(2) + (wings ? 30 : 0)) +
-    " ダメージ ・ MP −3";
+    enemyDamage(skillDamage(2) + chainPower(2) + (wings ? 30 : 0)) +
+    breakText(2) +
+    " MP−3";
+  $("#lowName").textContent = lowName();
+  $("#pierce").classList.toggle("transformed", lastStand());
+  $("#pierce span").textContent =
+    enemyDamage(thrustDamage()) +
+    breakText(5) +
+    " MP−1" +
+    (lastStand() ? " 吸収" : "");
   $("#stock").textContent =
     "HP +" + (50 + bonus(5)) + " ・ 残り " + pots + " 本";
   $("#ultimate span").textContent =
     charge === 4
-      ? amplified((wings ? 125 : 80) + bonus(4) + chainPower(4)) +
+      ? "必中 " +
+        enemyDamage(eclipseDamage(0)) +
         "〜" +
-        amplified((wings ? 170 : 125) + bonus(4) + chainPower(4))
+        enemyDamage(eclipseDamage(3))
       : "成功 " + charge + " / 4";
 }
 async function awaken() {
@@ -361,7 +941,7 @@ function camera(frames, duration) {
     duration,
   );
 }
-async function finishingBlow() {
+async function finishingBlow(critical = false) {
   main.classList.add("finishing");
   if (!reducedMotion.matches) {
     for (const a of field.getAnimations({ subtree: true })) {
@@ -385,14 +965,25 @@ async function finishingBlow() {
   impactSound("finish", true);
   tone(135, 22, 0.94, 0.32, "triangle");
   noise(3100, 170, 0.75, 0.3);
-  $("#finish").textContent = w ? "FINAL BLOW" : "FINISH";
+  $("#finish").classList.toggle("goldFinish", critical);
+  $("#finish").textContent = critical
+    ? "CRITICAL FINISH"
+    : w
+      ? "FINAL BLOW"
+      : "FINISH";
   await wait(reducedMotion.matches ? 940 : 1300);
   main.classList.remove("finishing");
   hero.classList.remove("striking");
 }
 // Resolve all damage to an enemy here, including counters and finishers.
 function enemyEvades(result, roll = Math.random()) {
-  return result !== "strike" && stagger < 100 && roll < (w ? 0.08 : 0.15);
+  return (
+    !gald() &&
+    !swarm &&
+    result !== "strike" &&
+    stagger < 100 &&
+    roll < evasionRate() / 100
+  );
 }
 async function miss(kind, special) {
   const delay = swings[kind].delay;
@@ -415,8 +1006,10 @@ async function miss(kind, special) {
   noise(320, 2500, (delay / 1000) * 1.5, 0.42);
   await wait(delay);
   noise(3400, 210, 0.36, 0.47);
+  if (vampire()) scatterMonster(6);
   announce("MISS");
-  draw(foes[w] + "が攻撃をかわした！");
+  recoverEnemy(12, "回避");
+  draw(foeName() + "が攻撃をかわした！");
 }
 async function strike(
   base,
@@ -424,40 +1017,100 @@ async function strike(
   special = false,
   counter = false,
   motion,
+  critical = rollCritical(),
 ) {
   const boosted = !counter && stagger === 100;
-  const amount = boosted ? amplified(base) : base;
-  await hit(hero, enemy, amount, special, motion);
+  const amount = enemyDamage(base, critical, counter);
+  await hit(hero, enemy, amount, special, motion, critical);
   life = Math.max(0, life - amount);
+  await resolveStrike(pressure, boosted, counter, critical);
+}
+
+async function multiSlash() {
+  const wolf = wolfPlayer();
+  const name = wolf ? "魔角三連斬" : "黒羽斬";
+  const first = wolf ? "cleave" : blackFeatherMotion();
+  const motions = wolf
+    ? [first, "sweepCut", "thrust"]
+    : [first, first === "cleave" || first === "dive" ? "sweepCut" : "cleave"];
+  const labels = wolf ? ["一ノ角", "二ノ角", "三ノ角"] : ["一ノ太刀", "二ノ太刀"];
+  const base = skillDamage(2) + chainPower(2) + (wings ? 30 : 0);
+  const boosted = stagger === 100;
+  const critical = rollCritical();
+  let pressure = 0;
+  let damage, extra;
+  for (const [index, motion] of motions.entries()) {
+    const last = index === motions.length - 1;
+    const label = labels[index] + "　" + (index + 1) + "/" + motions.length;
+    draw(name + "　◆　" + label);
+    const prompt = timing(true, index === 0 ? 1200 : 900);
+    $("#hint").textContent = label + "　◆　輪を合わせて追撃";
+    const result = await prompt;
+    const success = result === "strike";
+    if (success) {
+      gainWing();
+      announce(labels[index] + "　PERFECT");
+    } else announce(result === "early" ? "早すぎる" : "遅すぎる");
+
+    // Split the original final hit after heat, guard and critical rounding.
+    const opener = wolf && index === 0;
+    if (!last) {
+      const total = enemyDamage(base, critical);
+      const cut = Math.floor(total * 0.4);
+      damage = wolf ? (opener ? cut : total - cut) : total;
+      extra = wolf
+        ? enemyDamage(featherFollowUp / 2, critical)
+        : enemyDamage(base + featherFollowUp, critical) - total;
+    }
+    const share = (n) => opener ? n : last ? Math.ceil(n / 2) : Math.floor(n / 2);
+    if (enemyEvades(result)) {
+      await miss(motion, last);
+    } else {
+      const amount = share(damage) + (success ? share(extra) : 0);
+      await hit(hero, enemy, amount, last, motion, critical);
+      life = Math.max(0, life - amount);
+      pressure += (breakPower(2) + (success ? 8 : 0)) / (wolf && !opener ? 4 : 2);
+      draw(name + "　◆　" + label);
+    }
+    if (!life) break;
+    if (!last) await wait(470);
+  }
+  if (!pressure) return false;
+  await resolveStrike(pressure, boosted, false, critical);
+  return true;
+}
+
+async function resolveStrike(pressure, boosted, counter, critical) {
   if (boosted) {
     stagger = 0;
     rushed = false;
   }
   draw($("#log").textContent);
   if (!life) {
-    await finishingBlow();
+    await finishingBlow(critical);
     return;
   }
-  if (pressure && !boosted && stagger < 100) {
-    stagger = Math.min(
-      100,
-      stagger + pressure + bonus(3) + (brokenPart(1) && !counter ? 15 : 0),
-    );
-    if (stagger === 100) {
-      draw("体勢崩壊！ 次の攻撃は威力1.5倍");
-      announce("BREAK");
-      spark(enemy, "#7af7ff");
-      shatter();
-      tone(950, 100, 0.6, 0.18, "triangle");
-      await wait(760);
-    }
+  if (
+    pressure &&
+    !boosted &&
+    applyPressure(pressure + (brokenPart(1) && !counter ? 15 : 0))
+  ) {
+    draw("体勢崩壊！ 次の攻撃は威力1.5倍");
+    announce("BREAK");
+    spark(enemy, "#7af7ff");
+    shatter();
+    tone(950, 100, 0.6, 0.18, "triangle");
+    await wait(760);
   }
+  recoverGuard();
 }
 
 const value = (i, spent = progress.spent) =>
   attributes[i][1] + spent[i] * attributes[i][2];
 const points = (spent = progress.spent) =>
-  (progress.rank - 1) * 3 - spent.reduce((a, b) => a + b, 0);
+  (progress.rank - 1) * 3 +
+  progress.fullWins -
+  spent.reduce((a, b) => a + b, 0);
 function displayRank() {
   $("#rank").textContent = "RANK " + progress.rank;
   $("#training").textContent =
@@ -524,8 +1177,10 @@ const scope = $("#scope"),
 let fired = false,
   disarmed = false,
   interrupted = false;
-const shotDamage = () => Math.round(skillDamage(1) * 0.75);
-const sweep = () => !danger() && t % 3 === 2;
+const shotDamage = () =>
+  heatDamage(guardedDamage(Math.round(skillDamage(1) * 0.75)));
+const sweep = () =>
+  gald() ? t % 4 === 2 : !vampire() && !danger() && t % 3 === 2;
 const targetMap = [
   [
     [35, 15],
@@ -544,17 +1199,224 @@ const targetMap = [
   ],
 ];
 function resetShot() {
+  guardRecovered = false;
+  ringUsed = false;
   fired = disarmed = interrupted = false;
+}
+// Keep the same six identities when the sight is closed and reopened.
+function batIcon(id) {
+  const real = id === swarm?.core;
+  return (
+    '<svg viewBox="0 0 128 80" aria-hidden="true"><path fill="#130e20" stroke="#bc95aa" stroke-width="1.4" d="M55 35Q35 4 1 5Q12 15 8 34Q26 24 30 48Q45 40 50 61L60 52L64 75L68 52L78 61Q83 40 98 48Q102 24 120 34Q116 15 127 5Q93 4 73 35L75 17L67 24H61L53 17Z"/><path fill="#602337" stroke="#9b5062" d="M15 11Q34 15 52 37L38 31L32 41L25 29L14 26ZM113 11Q94 15 76 37L90 31L96 41L103 29L114 26Z"/><path fill="' +
+    (real ? "#ff2718" : "#ceb7bf") +
+    '" d="M56 30L63 32L62 36L57 35ZM72 30L65 32L66 36L71 35Z"/>' +
+    (real
+      ? '<path stroke="#ffe198" stroke-width="2" fill="#ef2835" d="M54 38L64 45L74 38L64 45L69 51L64 57L59 51L64 45Z"/>'
+      : "") +
+    "</svg>"
+  );
+}
+function scatterMonster(count = 10) {
+  if (reducedMotion.matches) return;
+  const rect = enemy.getBoundingClientRect();
+  for (let i = 0; i < count; i++) {
+    const piece = document.createElement("div");
+    const size = (vampire() ? 30 : 8) + Math.random() * (vampire() ? 40 : 16);
+    piece.style.cssText =
+      "position:fixed;pointer-events:none;z-index:5;width:" +
+      size +
+      "px;height:" +
+      size +
+      "px;left:" +
+      (rect.left + rect.width * (0.22 + Math.random() * 0.52)) +
+      "px;top:" +
+      (rect.top + rect.height * 0.55) +
+      "px";
+    if (vampire()) {
+      piece.className = "flock";
+      piece.innerHTML = batIcon(-1);
+    } else
+      piece.style.cssText +=
+        ";background:linear-gradient(140deg,#ff813d,#452b24 25%,#17171d);clip-path:polygon(24% 0,91% 15%,100% 66%,48% 100%,0 60%)";
+    document.body.append(piece);
+    const x = Math.random() * 370 - 210;
+    piece.animate(
+      [
+        { transform: "none" },
+        {
+          transform:
+            "translate(" +
+            x * 0.46 +
+            "px,-" +
+            (24 + Math.random() * 76) +
+            "px) rotate(25deg)",
+          offset: 0.38,
+        },
+        {
+          transform:
+            "translate(" +
+            x +
+            "px," +
+            (vampire() ? -260 : 190) +
+            "px) rotate(" +
+            (vampire() ? -25 : 240) +
+            "deg)",
+          opacity: 0,
+        },
+      ],
+      { duration: 570 + Math.random() * 260, easing: "ease-out" },
+    ).onfinish = () => piece.remove();
+  }
+}
+function renderSwarm() {
+  const flock = document.createElement("div");
+  flock.className = "flock";
+  for (const id of swarm.ids) {
+    const bat = document.createElement("div");
+    bat.innerHTML = batIcon(id);
+    bat.style.cssText =
+      "left:" +
+      [4, 40, 68, 11, 43, 63][id] +
+      "%;top:" +
+      [22, 8, 32, 54, 44, 65][id] +
+      "%;animation-delay:-" +
+      id * 0.37 +
+      "s";
+    flock.append(bat);
+  }
+  enemy.replaceChildren(flock);
+}
+function formSwarm() {
+  swarmSeen = true;
+  swarm = { ids: [0, 1, 2, 3, 4, 5], core: Math.floor(Math.random() * 6) };
+  main.classList.add("swarming");
+  renderSwarm();
+  announce("蝙蝠変化");
+  tone(820, 85, 0.7, 0.16);
+  noise(4200, 360, 0.65, 0.18);
+}
+function disperse() {
+  if (!swarm) return;
+  swarm = null;
+  main.classList.remove("swarming");
+  enemy.replaceChildren(sprites[20]);
+  spark(enemy, "#cd4460");
+}
+function batSight() {
+  scope.classList.add("batMode");
+  $("#aimInfo").textContent = "赤い瞳と金の首飾りが本体　◆　MP −1";
+  $("#batTargets").replaceChildren(
+    ...swarm.ids.map((id, i) => {
+      const button = document.createElement("button");
+      button.innerHTML = batIcon(id) + "<b>" + (i + 1) + "</b>";
+      button.setAttribute(
+        "aria-label",
+        i + 1 + (id === swarm.core ? " 赤い瞳と首飾り" : " 蝙蝠"),
+      );
+      button.onclick = () => shootBat(i);
+      return button;
+    }),
+  );
+  scope.showModal();
+}
+function shootBat(i) {
+  if (
+    !scope.open ||
+    !swarm ||
+    fired ||
+    mp < 1 ||
+    busy ||
+    !swarm.ids.includes(i)
+  )
+    return;
+  fired = true;
+  mp--;
+  scope.close();
+  impactSound("shot", true);
+  judgeHeat(i === swarm.core);
+  if (i === swarm.core) {
+    stats.batShot = true;
+    interrupted = applyPressure(200);
+    announce("本体命中　BREAK");
+    shatter();
+    draw("強制ブレイク　◆　次の攻撃 ×1.5");
+  } else {
+    swarm.ids = swarm.ids.filter((id) => id !== i);
+    renderSwarm();
+    draw("分身を撃破　◆　本体は群れの中");
+  }
+}
+function siphon(n) {
+  const heal = Math.min(max[w] - life, Math.ceil(Math.min(hp, n) / 2));
+  if (!heal) return;
+  life += heal;
+  thirst++;
+  effect(enemy, "吸血 +" + heal, "#ff7489");
+  tone(120, 430, 0.5, 0.17, "triangle");
+  if (reducedMotion.matches) return;
+  const a = hero.getBoundingClientRect(),
+    b = enemy.getBoundingClientRect();
+  for (let k = 0; k < 9; k++) {
+    const dot = document.createElement("div");
+    dot.className = "bloodDrop";
+    document.body.append(dot);
+    const frame = (rect, y) => ({
+      left: rect.left + rect.width * 0.5 + "px",
+      top: rect.top + rect.height * y + "px",
+    });
+    dot.animate([frame(a, 0.48), frame(a, 0.13 + k * 0.047), frame(b, 0.42)], {
+      duration: 490,
+      delay: k * 32,
+      easing: "ease-in",
+    }).onfinish = () => dot.remove();
+  }
+}
+// Each image has its own head, core and arm targets in image percentages.
+const downPoses = {
+  wolf: { src: "@DOWN_WOLF", marks: [[22, 30], [35, 42], [45, 58]] },
+  raven: { src: "@DOWN_RAVEN", marks: [[24, 36], [39, 42], [68, 51]] },
+  vesper: { src: "@DOWN_VESPER", marks: [[18, 40], [34, 44], [44, 59]] },
+  gald: { src: "@DOWN_GALD", marks: [[27, 59], [47, 60], [71, 54]] },
+  morglan: { src: "@DOWN_MORGLAN", marks: [[18, 42], [36, 49], [58, 46]] },
+  ascended: { src: "@DOWN_ASCENDED", marks: [[18, 43], [44, 53], [69, 56]] },
+};
+function downKey() {
+  if (duel()) return wolfPlayer() ? "raven" : "wolf";
+  if (w) return awakened ? "ascended" : "morglan";
+  return encounter;
 }
 function aim() {
   if (busy || fired || mp < 1 || guide.open || scope.open) return;
+  if (swarm) return batSight();
+  scope.classList.remove("batMode");
   const canvas = $("#quarry"),
-    source = enemy.firstElementChild;
+    down = stagger === 100 ? downPoses[downKey()] : null,
+    source = down?.image ?? enemy.firstElementChild;
   canvas.width = source.naturalWidth || source.width;
   canvas.height = source.naturalHeight || source.height;
-  canvas.getContext("2d").drawImage(source, 0, 0);
+  const ctx = canvas.getContext("2d");
+  if (!down && wolfPlayer() && duel()) ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+  ctx.drawImage(source, 0, 0);
   $("#sight").style.setProperty("--ratio", canvas.width / canvas.height);
-  const coords = targetMap[awakened ? 2 : w];
+  const coords = down ? down.marks : gald()
+    ? [
+        [31, 37],
+        [50, 51],
+        [85, 40],
+      ]
+    : vampire()
+      ? [
+          [34, 24],
+          [40, 40],
+          [19, 29],
+        ]
+      : wolfPlayer() && duel()
+        ? [
+            [59, 14],
+            [62, 37],
+            [39, 32],
+          ]
+        : targetMap[awakened ? 2 : w];
   marks.forEach((b, i) => {
     b.style.left = coords[i][0] + "%";
     b.style.top = coords[i][1] + "%";
@@ -569,14 +1431,14 @@ function aim() {
     all(".part")[i].disabled = b.disabled;
   });
   $("#aimInfo").textContent =
-    (awakened ? "覚醒 " : "") + foes[w] + "　HP " + life + "　／　MP " + mp;
+    (awakened ? "覚醒 " : "") + foeName() + "　HP " + life + "　／　MP " + mp;
   $("#headEffect").textContent = shotDamage() + " ダメージ";
   $("#bodyEffect").textContent =
-    stagger === 100 ? "ブレイク中" : "体勢 ＋" + (35 + bonus(3));
-  $("#headName").textContent = w ? "1　王冠" : "1　角";
+    stagger === 100 ? "ブレイク中" : "体勢 ＋" + pressureGain(35);
+  $("#headName").textContent = "1　" + headPart();
   $("#partHint").textContent =
     "2発で破壊　◆　" +
-    (w ? "王冠" : "角") +
+    headPart() +
     "：大技封印 ／ 胴：体勢＋15 ／ 腕：威力低下";
   delete scope.dataset.target;
   scope.showModal();
@@ -653,8 +1515,7 @@ async function fire(i) {
     effect(enemy, "−" + amount, "#ffda8b");
     message = "頭部命中　" + amount + " ダメージ";
   } else if (i === 1) {
-    stagger = Math.min(100, stagger + 35 + bonus(3));
-    interrupted = stagger === 100;
+    interrupted = applyPressure(35);
     message = interrupted
       ? "ブレイク！ 敵の手番を阻止"
       : "胴に命中　ブレイク " + stagger + " / 100";
@@ -663,9 +1524,10 @@ async function fire(i) {
     disarmed = true;
     message = "腕に命中　次撃の威力 −40%";
   }
+  if (i === 0) recoverGuard();
   if (brokenPart(i)) {
     message = [
-      (w ? "王冠" : "角") + "破壊　大技封印",
+      headPart() + "破壊　大技封印",
       "胴破壊　体勢＋15",
       "腕破壊　威力−25%",
     ][i];
@@ -710,7 +1572,18 @@ async function jumpCounter() {
 }
 
 function hitCount() {
+  return plannedHits() - Number(enemyGuarding());
+}
+function plannedHits() {
+  if (gald()) return t % 4 === 3 ? 3 : 1;
+  if (vampire())
+    return swarm
+      ? Math.min(3, Math.ceil(swarm.ids.length / 2))
+      : t % 4 === 2
+        ? 2
+        : 1;
   if (danger()) return 1;
+  if (comboActive()) return rhythm.length;
   return awakened
     ? [2, 3, night ? 3 : 1][t % 3]
     : t % 3 === 1
@@ -738,26 +1611,46 @@ function draw(msg) {
     damage += night ? 16 : 10;
   }
   if (danger()) damage = (w ? 66 : 48) + (night ? 20 : 0) + (awakened ? 10 : 0);
-  damage += 2 * (progress.rank - 1);
-  if (rare) damage = Math.round(damage * 1.15);
+  if (gald()) damage = [8, 12, 15, 15][t % 4] + (night ? 8 : 0);
+  if (vampire())
+    damage =
+      (swarm ? hits * 10 : danger() ? 45 : [15, 19, 25, 18][t % 4]) +
+      (night ? 14 : 0) +
+      thirst * 3;
+  damage += (gald() ? 1 : 3) * (progress.rank - 1);
+  if (sovereign) damage = Math.round(damage * 1.25);
+  if (rare) damage = Math.round((damage * rare.power) / 100);
   if (brokenPart(2)) damage = Math.round(damage * 0.75);
   if (disarmed) damage = Math.round(damage * 0.6);
+  // Remove the last hit and its damage instead of redistributing it.
+  if (enemyGuarding()) damage -= Math.floor(damage / plannedHits());
+  damage = Math.round((damage * (100 + heatRisk())) / 100);
+  main.classList.toggle("enemyGuard", enemyGuarding() && life > 0);
+  $("#guardNotice").hidden = !enemyGuarding() || !life;
+  $("#guardNotice").textContent =
+    "防御態勢　軽減35%・回避" + evasionRate() + "%";
   aimButton.disabled =
     busy ||
     fired ||
     mp === 0 ||
-    partHits.every((_, i) => brokenPart(i) || (i === 1 && stagger === 100));
+    (!swarm &&
+      partHits.every((_, i) => brokenPart(i) || (i === 1 && stagger === 100)));
   aimButton.textContent = fired
     ? "射撃済み"
     : mp === 0
       ? "射撃　MP不足"
       : "◎ 精密射撃 F ・ MP 1";
   $("#wave").textContent =
-    (night ? "血月  0" : "BATTLE  0") + (w + 1) + " / 02";
+    (night ? "血月  0" : "BATTLE  0") +
+    (roundIndex() + 1) +
+    " / 0" +
+    route.length;
   $("#turn").textContent = "TURN  " + String(t + 1).padStart(2, "0");
   $("#nameplate").textContent =
-    (rare ? "✦ 金翼 " : "") + (awakened ? "覚醒 " : "") + foes[w];
-  enemy.setAttribute("aria-label", foes[w]);
+    (sovereign ? "♛ 覇王種 " : rare ? "✦ " + rare.name + " " : "") +
+    (awakened ? "覚醒 " : "") +
+    foeName();
+  enemy.setAttribute("aria-label", foeName());
   all("meter").forEach((m, i) => {
     m.max = i ? max[w] : value(0);
     m.value = i ? life : hp;
@@ -771,7 +1664,7 @@ function draw(msg) {
     (partHits.includes(2)
       ? "　破壊 " +
         partHits
-          .map((n, i) => (n === 2 ? [w ? "冠" : "角", "胴", "腕"][i] : ""))
+          .map((n, i) => (n === 2 ? [headPart(), "胴", "腕"][i] : ""))
           .join("")
       : "");
   $("#intent").textContent =
@@ -783,13 +1676,49 @@ function draw(msg) {
   if (sweep()) $("#intent").textContent += hits > 1 ? "　終撃↑" : "　↑跳躍";
   if (danger())
     $("#intent").textContent = moveName() + " " + damage + "　反転 R";
+  main.classList.toggle("fierce", fierce() && !interrupted);
+  main.classList.toggle("parryOnly", parryOnly() && !interrupted);
+  if (fierce())
+    $("#intent").textContent =
+      (vampire() || gald() ? moveName() + " " : "") +
+      (parryOnly() ? "回避不可　" : "パリィ不可　") +
+      damage +
+      (hits > 1 ? "（" + hits + "連）" : "") +
+      (parryOnly() ? "　パリィ E" : "　回避 Q");
+  if (enemyGuarding()) {
+    if (!hits) $("#intent").textContent = "防御に専念　攻撃なし";
+    else if (!fierce())
+      $("#intent").textContent = "次撃　" + hits + "回　合計 " + damage;
+  }
+  main.classList.toggle("draining", draining());
+  if (draining())
+    $("#intent").textContent =
+      "吸勢斬　" +
+      damage +
+      (hits > 1 ? "（" + hits + "連）" : "") +
+      "　終撃で回復";
   if (interrupted) $("#intent").textContent = "行動阻止";
+  const pattern = $("#rhythm");
+  pattern.hidden = !comboActive() || interrupted;
+  if (!pattern.hidden)
+    pattern.textContent =
+      (hits === 2 ? "変速二連　" : "変速三連　") +
+      [...rhythm.slice(0, hits)].join(" › ");
+  $("#trait").hidden = !gald() && !vampire();
+  $("#trait").textContent = gald()
+    ? armorBroken
+      ? "装甲崩壊　ダメージ×1.3"
+      : "岩石装甲 −30%　崩し×1.5"
+    : swarm
+      ? "蝙蝠 " + swarm.ids.length + "匹　◆ 精密射撃で本体を狙え"
+      : "吸血 50%　攻撃＋" + thirst * 3;
   updateCombatPanel();
   $("#log").textContent = msg;
   buttons.forEach(
     (b, i) =>
       (b.disabled =
         busy ||
+        (i === 5 && mp < 1) ||
         (i === 2 && mp < 3) ||
         (i === 3 && (!pots || hp === value(0))) ||
         (i === 4 && charge < 4)),
@@ -813,54 +1742,165 @@ async function sprite(src) {
   return c;
 }
 let sprites;
-// Resources carry over to the second encounter. A replay resets all of them.
-function start(round) {
+// The two routes share duel and boss encounters, but award different recovery.
+function start(stage) {
+  encounter = stage === 0 ? "duel" : stage === 1 ? "boss" : stage;
+  const round = Number(encounter === "boss");
+  const openingRound = roundIndex() === 0 || stage === 0;
+  if (openingRound) runDamage = 0;
+  setHeat(0);
+  armorBroken = swarmSeen = false;
+  thirst = 0;
+  swarm = null;
+  main.dataset.encounter = encounter;
+  main.classList.remove("molten", "swarming");
+  $("#scope").classList.remove("batMode");
   main.classList.toggle("boss", round === 1);
   main.classList.toggle("night", night);
   displayRank();
   gearLabels();
   resetShot();
-  rare = rollRare();
-  main.classList.toggle("rare", rare);
-  if (!round) wings = feathers = 0;
+  sovereign = !gald() && !vampire() && progress.rank % 10 === 0;
+  rare = !gald() && !vampire() && !sovereign && rollRare();
+  main.classList.toggle("sovereign", sovereign);
+  main.classList.toggle("rare", !!rare);
+  main.dataset.variant = rare?.id ?? "";
+  main.style.setProperty("--rareHue", rare?.color ?? "transparent");
+  if (openingRound) wings = feathers = 0;
   rushed = false;
-  stagger = 0;
+  stagger = gald() && progress.rank === 1 ? 25 : 0;
+  ravenStagger = 0;
   awakened = false;
   main.classList.remove("awakened", "broken");
-  max[0] = (night ? 285 : 135) + 24 * (progress.rank - 1);
-  max[1] = (night ? 470 : 210) + 36 * (progress.rank - 1);
+  max[0] = (night ? 380 : 180) + 40 * (progress.rank - 1);
+  if (gald()) max[0] = (night ? 190 : 105) + 20 * (progress.rank - 1);
+  if (vampire()) max[0] = (night ? 470 : 255) + 52 * (progress.rank - 1);
+  max[1] = (night ? 635 : 345) + 70 * (progress.rank - 1);
   previousSkill = null;
   partHits = [0, 0, 0];
   w = round;
   updateMusic();
   t = 0;
+  forecast();
   busy = false;
-  if (rare) max[w] = Math.ceil(max[w] * 1.2);
+  if (sovereign) max[w] = Math.ceil(max[w] * 1.4);
+  if (rare) max[w] = Math.ceil((max[w] * rare.hp) / 100);
   life = max[w];
-  if (!w) {
+  if (openingRound) {
     hp = value(0);
     mp = 2;
     pots = 2;
     charge = 0;
-    stats = { strike: 0, dodge: 0, parry: 0, jump: 0, turns: 0 };
+  } else if (duel()) {
+    hp = value(0);
+    mp = Math.min(5, mp + 1);
+  } else if (w && route === fullRoute) {
+    hp = Math.min(value(0), hp + 50);
+    pots++;
   } else hp = Math.min(value(0), hp + 35);
-  hero.replaceChildren(
-    sprites[0],
-    sprites[3],
-    sprites[4],
-    sprites[7],
-    sprites[8],
-    sprites[10],
-    sprites[11],
-    sprites[12],
-    sprites[13],
-    sprites[14],
-  );
-  enemy.replaceChildren(sprites[w + 1], sprites[w + 5]);
-  if (rare) {
-    announce("✦ 金翼の希少種");
-    spark(enemy, "#ffda75");
+  stats = {
+    strike: 0,
+    dodge: 0,
+    parry: 0,
+    jump: 0,
+    turns: 0,
+    attempts: 0,
+    successes: 0,
+    taken: 0,
+    breaks: 0,
+    ravenBreaks: 0,
+    stops: 0,
+  };
+  if (wolfPlayer()) {
+    hero.replaceChildren(
+      wolfIdle(),
+      copyPose(1, "guard"),
+      sprites[15],
+      sprites[16],
+      sprites[17],
+      copyPose(16, "cleave"),
+    );
+  } else
+    hero.replaceChildren(
+      sprites[0],
+      sprites[3],
+      sprites[4],
+      sprites[7],
+      sprites[8],
+      sprites[10],
+      sprites[11],
+      sprites[12],
+      sprites[13],
+      sprites[14],
+    );
+  // The cool crest and rising embers occupy separate layers, even during an attack.
+  hero.prepend($("#auraTemplate").content.cloneNode(true));
+  const dust = hero.querySelector(".soulDust");
+  for (let j = 0; j < 16; j++) {
+    const mote = document.createElement("span");
+    mote.style.cssText =
+      "left:" +
+      ((j * 41) % 100) +
+      "%;bottom:" +
+      ((j * 13) % 45) +
+      "%;--sway:" +
+      (((j * 31) % 55) - 27) +
+      "px;animation-delay:-" +
+      j * 0.32 +
+      "s;animation-duration:" +
+      (1.4 + (j % 6) * 0.31) +
+      "s";
+    dust.append(mote);
+  }
+  const embers = hero.querySelector(".heatSparks");
+  for (let j = 0; j < 22; j++) {
+    const ember = document.createElement("span");
+    ember.style.cssText =
+      "left:" +
+      (10 + ((j * 37) % 80)) +
+      "%;bottom:" +
+      ((j * 13) % 26) +
+      "%;--offset:" +
+      (((j * 11) % 23) - 11) +
+      "px;animation-delay:-" +
+      j * 0.173 +
+      "s;animation-duration:" +
+      (1 + (j % 5) * 0.14) +
+      "s";
+    embers.append(ember);
+  }
+  if (gald() || vampire()) enemy.replaceChildren(sprites[gald() ? 18 : 20]);
+  else if (wolfPlayer() && duel())
+    enemy.replaceChildren(copyPose(3, "wolf"), copyPose(4, "blow"));
+  else enemy.replaceChildren(sprites[w + 1], sprites[w + 5]);
+  if (sovereign) {
+    announce("♛ 覇王種 降臨");
+    tone(115, 32, 1.7, 0.35, "triangle");
+    noise(190, 1800, 1.25, 0.26);
+    spark(enemy, "#ff6cab");
+    camera(
+      [
+        [0, 0, 0, 1, 0],
+        [0.37, -10, 1, 1.35, -2],
+        [1, 0, 0, 1, 0],
+      ],
+      1250,
+    );
+  } else if (rare) {
+    announce("✦ " + rare.name + "の希少種");
+    spark(enemy, rare.color);
     tone(380, 1320, 1.1, 0.17);
+    if (rare.levels > 1) {
+      tone(140 + rare.levels * 70, 65, 0.85, 0.2, "triangle");
+      camera(
+        [
+          [0, 0, 0, 1, 0],
+          [0.4, -7, 1, 1.23, -1.5],
+          [1, 0, 0, 1, 0],
+        ],
+        950,
+      );
+    }
   }
   enemy.animate(
     [
@@ -870,9 +1910,13 @@ function start(round) {
     650,
   );
   draw(
-    night
-      ? "血月　◆　強攻撃も連撃になる。最後まで気を抜くな。"
-      : "コマンドを選択してください",
+    gald()
+      ? lowName() + "で装甲を砕こう　◆　ブレイク蓄積1.5倍"
+      : vampire()
+        ? "吸血に注意　◆　分裂したら精密射撃"
+        : night
+          ? "血月　◆　強攻撃も連撃になる。最後まで気を抜くな。"
+          : "コマンドを選択してください",
   );
 }
 const main = $("main"),
@@ -887,7 +1931,7 @@ let effects, mix;
 function updateMusic() {
   if (!audio) return;
   const opening = main.classList.contains("opening");
-  const requested = opening ? "title" : w === 1 ? "boss" : "battle";
+  const requested = opening ? "title" : duel() ? "battle" : encounter;
   const active = tracks[requested]
     ? requested
     : Object.keys(tracks).find((key) => tracks[key].target > 0) ||
@@ -957,6 +2001,8 @@ function enableMusic() {
     loadImpact("kick", "@SFX_KICK").catch(console.error);
     loadTrack("title", "@THEME").catch(console.error);
     loadTrack("battle", "@SCORE").catch(console.error);
+    loadTrack("gald", "@GALD_TRACK").catch(console.error);
+    loadTrack("vesper", "@VESPER_TRACK").catch(console.error);
     loadTrack("boss", "@BOSS_TRACK").catch(console.error);
   }
   if (audio.state === "suspended") audio.resume().catch(() => {});
@@ -983,7 +2029,7 @@ function effectBus() {
   return effects;
 }
 // Short contacts in a flurry leave space for the last blade to ring.
-function impactSound(kind, heavy = false, short = false) {
+function impactSound(kind, heavy = false, short = false, volume = 1) {
   if (muted || !audio) return;
   const blunt = kind === "punch" || kind === "kick";
   const steel = !blunt && kind !== "shot" && kind !== "finish";
@@ -991,8 +2037,14 @@ function impactSound(kind, heavy = false, short = false) {
   const slash = steel && kind !== "parry" && kind !== "break";
   const buffer = impacts[blunt ? kind : slash ? "punch" : "steel"];
   if (slash) {
-    noise(4700, 340, short ? 0.115 : 0.235, short ? 0.46 : 0.78, true);
-    noise(1250, 155, 0.19, short ? 0.28 : 0.49, true);
+    noise(
+      4700,
+      340,
+      short ? 0.115 : 0.235,
+      (short ? 0.46 : 0.78) * volume,
+      true,
+    );
+    noise(1250, 155, 0.19, (short ? 0.28 : 0.49) * volume, true);
   }
   if (buffer && (blunt || steel)) {
     const source = audio.createBufferSource(),
@@ -1018,7 +2070,7 @@ function impactSound(kind, heavy = false, short = false) {
             ? 1.08
             : 1;
     source.playbackRate.value = weight * rate * (0.965 + Math.random() * 0.07);
-    gain.gain.setValueAtTime(short ? 0.44 : heavy ? 1.2 : 1, now);
+    gain.gain.setValueAtTime((short ? 0.44 : heavy ? 1.2 : 1) * volume, now);
     source.connect(gain).connect(effectBus());
     source.start(now);
     if (short) {
@@ -1032,7 +2084,7 @@ function impactSound(kind, heavy = false, short = false) {
         blunt ? 91 : 110,
         42,
         kind === "kick" || heavy ? 0.52 : 0.28,
-        blunt ? 0.24 : 0.18,
+        (blunt ? 0.24 : 0.18) * volume,
       );
     if (!buffer || kind === "shot" || kind === "finish")
       noise(1400, 90, 0.35, 0.73, true);
@@ -1209,7 +2261,13 @@ function blackFeatherMotion() {
         ? "sweepCut"
         : "cleave";
 }
-const playerMotion = ravenPicker(),
+const ravenMotion = ravenPicker(),
+  playerMotion = () =>
+    wolfPlayer()
+      ? Math.random() < 0.65
+        ? "thrust"
+        : "sweepCut"
+      : ravenMotion(),
   foeMotion = motionPicker();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const swings = {
@@ -1291,12 +2349,62 @@ function poseBlend(kind, duration, enter, hold) {
     { opacity: 0, offset: Math.min(1, hold + 0.23) },
     { opacity: 0, offset: 1 },
   ];
+  // Match the shoulder or horn anchor as the guard fades into each sprite.
+  if (wings) {
+    const offsets = wolfPlayer()
+      ? { cleave: [5, 4], sweepCut: [5, 5], thrust: [-9, 22], dodge: [-8, 16] }
+      : {
+          cleave: [6, -5], sweepCut: [2, -9], thrust: [0, 12],
+          rise: [4, 15], dive: [5, 2], kick: [-9, 2],
+          punch: [8, 1], dodge: [-6, 8],
+        };
+    const [x, y] = offsets[kind] ?? [0, 0];
+    hero.querySelector(".crest").animate(
+      fades.map(({ opacity, offset }) => ({
+        translate: opacity ? x + "% " + y + "%" : "0% 0%",
+        offset,
+      })),
+      duration,
+    );
+  }
   const animation = pose.animate(fades, duration);
   hero.querySelector(".guard").animate(
     fades.map((f) => ({ ...f, opacity: 1 - f.opacity })),
     duration,
   );
   return animation;
+}
+// Measure the footwork relative to the hero frame. Keep contact at the sound cue.
+function wolfPath(kind, special) {
+  if (kind === "sweepCut")
+    return [
+      [-9, 3, 9],
+      [12, 12, -13],
+      [25, 8, -6],
+    ];
+  if (kind === "cleave")
+    return [
+      [-4, -3, -12],
+      [16, -8, 11],
+      [21, -3, 17],
+    ];
+  if (main.classList.contains("eclipse") && special)
+    return [
+      [-24, 4, -9],
+      [29, -4, 0],
+      [42, -6, -3],
+    ];
+  return special
+    ? [
+        [-13, 4, -5],
+        [22, -5, -4],
+        [29, -3, -4],
+      ]
+    : [
+        [-8, 2, -4],
+        [14, -1, 1],
+        [16, -1, 2],
+      ];
 }
 function attackPose(kind, special) {
   const move = swings[kind];
@@ -1359,7 +2467,9 @@ function attackPose(kind, special) {
     );
   const blend = poseBlend(kind, duration, impact * 0.93, hold + 0.06);
   blend.onfinish = release;
-  const [load, contact, follow] = move.paths;
+  const [load, contact, follow] = wolfPlayer()
+    ? wolfPath(kind, special)
+    : move.paths;
   const frame = ([x, y, r], offset, easing) => ({
     transform: "translate(" + x + "%," + y + "%) rotate(" + r + "deg)",
     offset,
@@ -1412,7 +2522,7 @@ function evade() {
     duration,
   );
 }
-function enemyWindup(kind, duration) {
+function enemyWindup(kind, duration, beat) {
   enemy.dataset.motion = kind;
   const poses = {
     sweepCut: [
@@ -1455,7 +2565,18 @@ function enemyWindup(kind, duration) {
       : [
           { transform: "none", easing: ease },
           ...(shift ? [{ transform: shift, offset: 0.42, easing: ease }] : []),
-          { transform: prep, offset: 0.76, easing: "ease-in" },
+          ...(beat === "溜"
+            ? [
+                { transform: prep, offset: 0.54 },
+                { transform: prep, offset: 0.83, easing: "ease-in" },
+              ]
+            : [
+                {
+                  transform: prep,
+                  offset: beat === "速" ? 0.58 : 0.76,
+                  easing: "ease-in",
+                },
+              ]),
           { transform: impact },
         ],
     { duration, fill: "both" },
@@ -1520,11 +2641,43 @@ function bladeTrail(target, kind, color) {
     300,
   ).onfinish = () => arc.remove();
 }
-async function hit(a, b, n, special = false, motion) {
+function criticalBurst(target, amount) {
+  const banner = document.createElement("div");
+  banner.className = "criticalBurst";
+  banner.innerHTML = "<strong>CRITICAL</strong><span>−" + amount + "</span>";
+  main.append(banner);
+  const box = target.getBoundingClientRect();
+  const x = Math.max(
+    0.27,
+    Math.min(0.73, (box.left + box.width / 2) / innerWidth),
+  );
+  banner.style.left = x * 100 + "%";
+  const anim = reducedMotion.matches
+    ? [{ opacity: 1 }, { opacity: 0 }]
+    : [
+        { opacity: 0, scale: "1.45" },
+        { opacity: 1, scale: "1", offset: 0.12 },
+        { opacity: 1, translate: "0 -10px", offset: 0.74 },
+        { opacity: 0, translate: "0 -32px" },
+      ];
+  banner.animate(anim, 1080).onfinish = () => banner.remove();
+  spark(target, "#ffb52f", 44, 40);
+  tone(126, 35, 0.54, 0.34, "triangle");
+  noise(2400, 170, 0.3, 0.64, true);
+  if (!reducedMotion.matches)
+    field.animate(
+      [
+        { boxShadow: "inset 0 0 8vh #ffb12f99" },
+        { boxShadow: "inset 0 0 0 transparent" },
+      ],
+      400,
+    );
+}
+async function hit(a, b, n, special = false, motion, critical = false) {
   const kind = motion ?? (a === hero ? playerMotion() : enemy.dataset.motion);
   const move = swings[kind];
   if (a === hero) attackPose(kind, special);
-  const melee = kind === "kick" || kind === "punch";
+  const melee = kind === "kick" || kind === "punch" || (a === enemy && gald());
   const cut = a === hero && !melee && kind !== "thrust";
   if (cut) {
     noise(420, 3600, (move.delay / 1000) * 1.35, 0.52);
@@ -1537,11 +2690,27 @@ async function hit(a, b, n, special = false, motion) {
       melee ? 0.23 : 0.32,
     );
   if (a === hero) await wait(move.delay);
+  const contactVolume =
+    a === hero && main.classList.contains("eclipse") ? 0.8 : 1;
   if (cut) {
-    noise(5200, 640, 0.22, 0.31, true);
-    noise(1420, 130, 0.38, 0.6, true);
+    noise(5200, 640, 0.22, 0.31 * contactVolume, true);
+    noise(1420, 130, 0.38, 0.6 * contactVolume, true);
   }
-  impactSound(kind, special || n >= (a === hero ? life : hp));
+  if (a === hero && enemyGuarding()) {
+    spark(enemy, "#70efff", 39, 46);
+    tone(320, 130, 0.24, 0.11, "triangle");
+  }
+  if (critical) criticalBurst(b, n);
+  const judgment =
+    a === hero && wolfPlayer() && main.classList.contains("eclipse");
+  if (judgment) judgmentHit(3);
+  else
+    impactSound(
+      a === enemy && gald() ? "kick" : kind,
+      critical || special || n >= (a === hero ? life : hp),
+      false,
+      contactVolume,
+    );
   if (!reducedMotion.matches && a === hero) {
     const freeze = hero
       .getAnimations({ subtree: true })
@@ -1550,13 +2719,21 @@ async function hit(a, b, n, special = false, motion) {
           a.playState === "running" && a.effect.getTiming().iterations === 1,
       );
     freeze.forEach((a) => a.pause());
-    await wait(special || n >= life ? 80 : 38);
+    await wait(critical ? 110 : special || n >= life ? 80 : 38);
     freeze.forEach((a) => {
       if (a.playState === "paused") a.play();
     });
   }
-  impactCamera(kind, a === hero, special);
-  const color = special ? "#68cfff" : a === hero ? "#ffcb78" : "#ff6233";
+  impactCamera(kind, a === hero, special || critical);
+  const color = critical
+    ? "#ffbf39"
+    : a === hero && wolfPlayer()
+      ? "#78ffdf"
+      : special
+        ? "#68cfff"
+        : a === hero
+          ? "#ffcb78"
+          : "#ff6233";
   if (melee) {
     const shock = document.createElement("div");
     shock.className = "shock";
@@ -1570,7 +2747,9 @@ async function hit(a, b, n, special = false, motion) {
     ).onfinish = () => shock.remove();
   }
   if (!melee || special) bladeTrail(b, melee ? "thrust" : kind, color);
-  for (let j = 0; j < (special ? (wings ? 8 : 5) : melee ? 0 : 1); j++) {
+  const fang = a === hero && wolfPlayer() && special;
+  const trails = fang ? 3 : special ? (wings ? 8 : 5) : melee ? 0 : 1;
+  for (let j = 0; j < trails; j++) {
     const line = document.createElement("div");
     b.append(line);
     line.style =
@@ -1582,16 +2761,22 @@ async function hit(a, b, n, special = false, motion) {
       [0, 1, 0].map((k) => ({
         transform:
           "rotate(" +
-          (j ? (j % 2 ? 32 : -32) : move.angle * (a === hero ? 1 : -1)) +
+          (fang
+            ? (j - 1) * 5
+            : j
+              ? j % 2
+                ? 32
+                : -32
+              : move.angle * (a === hero ? 1 : -1)) +
           "deg) scaleX(" +
           k +
           ")",
       })),
       260,
     ).onfinish = () => line.remove();
-    if (j > 0) {
-      const last = j === (wings ? 7 : 4);
-      impactSound(melee ? kind : "slash", last, !last);
+    if (j > 0 && !judgment) {
+      const last = j === trails - 1;
+      impactSound(melee ? kind : "slash", last, !last, contactVolume);
     }
     if (special) await wait(wings ? 39 : 63);
   }
@@ -1622,7 +2807,8 @@ async function hit(a, b, n, special = false, motion) {
       ],
       425,
     );
-  effect(b, "−" + n, "white");
+  if (!critical)
+    effect(b, "−" + n, a === hero && enemyGuarding() ? "#8aeaff" : "white");
 }
 function answer(action) {
   if (input) input(action);
@@ -1645,6 +2831,7 @@ document.addEventListener("keydown", (e) => {
     guide.open ||
     training.open ||
     $("#armory").open ||
+    $("#hall").open ||
     e.altKey ||
     e.ctrlKey ||
     e.metaKey
@@ -1661,6 +2848,11 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (scope.open) {
+    if (swarm && /^[1-6]$/.test(e.key)) {
+      e.preventDefault();
+      shootBat(Number(e.key) - 1);
+      return;
+    }
     if (/^[1-3]$/.test(e.key)) {
       e.preventDefault();
       fire(Number(e.key) - 1);
@@ -1697,9 +2889,16 @@ document.addEventListener("keydown", (e) => {
       e.preventDefault();
       answer(action);
     }
-  } else if (!busy && /^[1-5]$/.test(e.key)) buttons[Number(e.key) - 1].click();
+  } else if (!busy && /^[1-6]$/.test(e.key)) buttons[Number(e.key) - 1].click();
 });
-function timing(attack, duration, windup = null, canJump = false, mode = "") {
+function timing(
+  attack,
+  duration,
+  windup = null,
+  canJump = false,
+  mode = "",
+  feint = false,
+) {
   // Judge the ring the player actually saw, even if rendering briefly stalls.
   let previous = performance.now(),
     remaining = duration;
@@ -1710,20 +2909,29 @@ function timing(attack, duration, windup = null, canJump = false, mode = "") {
   main.classList.toggle("sweeping", canJump);
   response.classList.toggle("pulse", mode === "pulse");
   response.classList.toggle("reversal", mode === "reversal");
-  const allowed = mode
-    ? [mode]
-    : attack
-      ? ["strike"]
-      : canJump
-        ? ["dodge", "parry", "jump"]
-        : ["dodge", "parry"];
+  response.classList.toggle("dodgeOnly", mode === "dodge");
+  response.classList.toggle("parryOnly", mode === "parry");
+  const restricted = mode === "parry" || mode === "dodge";
+  const allowed = restricted
+    ? ["dodge", "parry"]
+    : mode
+      ? [mode]
+      : attack
+        ? ["strike"]
+        : canJump
+          ? ["dodge", "parry", "jump"]
+          : ["dodge", "parry"];
   for (const b of all("#response button"))
     b.hidden = !allowed.includes(b.dataset.action);
   $("#hint").textContent = canJump
     ? "薙ぎ払い　◆　輪が重なる瞬間に跳躍！"
     : "白い輪と金の輪が重なる瞬間に入力";
+  if (!attack && response.classList.contains("drainHit"))
+    $("#hint").textContent = "吸勢斬　回避・パリィで阻止";
   if (mode === "reversal")
     $("#hint").textContent = "回避・パリィ不可　◆　赤い輪で反転！";
+  if (mode === "parry") $("#hint").textContent = "回避不可　◆　パリィ E のみ";
+  if (mode === "dodge") $("#hint").textContent = "パリィ不可　◆　回避 Q のみ";
   if (mode === "pulse") $("#hint").textContent = $("#log").textContent;
   return new Promise((resolve) => {
     let frame;
@@ -1732,7 +2940,11 @@ function timing(attack, duration, windup = null, canJump = false, mode = "") {
       input = null;
       response.hidden = true;
       main.classList.remove("sweeping");
-      if (!mode && allowed.includes(result)) {
+      // The ultimate spends the heat it started with. Never change the cost mid-animation.
+      if (mode !== "pulse") judgeHeat(allowed.includes(result));
+      stats.attempts++;
+      if (allowed.includes(result)) stats.successes++;
+      if ((!mode || restricted) && allowed.includes(result)) {
         stats[result]++;
         charge = Math.min(4, charge + 1);
       }
@@ -1744,6 +2956,7 @@ function timing(attack, duration, windup = null, canJump = false, mode = "") {
     }
     input = (action) => {
       if (!allowed.includes(action)) return;
+      if (restricted && action !== mode) return finish("wrong");
       const error = -remaining;
       const tolerance = {
         strike: 185,
@@ -1761,6 +2974,13 @@ function timing(attack, duration, windup = null, canJump = false, mode = "") {
       const now = performance.now();
       remaining -= Math.min(48, now - previous) / assist;
       previous = now;
+      // Pull the wind-up and the ring back together before the valid input window.
+      if (feint && remaining <= 340) {
+        feint = false;
+        remaining = Math.min(duration, remaining + 540);
+        announce("フェイント");
+        tone(650, 180, 0.22, 0.16, "triangle");
+      }
       if (windup) windup.currentTime = Math.min(duration, duration - remaining);
       ring.style.setProperty("--size", Math.max(0.4, 1 + remaining * 0.00063));
       ring.classList.toggle("ready", Math.abs(remaining) <= windowMs);
@@ -1773,10 +2993,14 @@ function timing(attack, duration, windup = null, canJump = false, mode = "") {
             : mode === "reversal"
               ? "遅い"
               : mode === "pulse"
-                ? "月蝕"
+                ? wolfPlayer()
+                  ? "乱舞"
+                  : "月蝕"
                 : attack
                   ? "追撃"
-                  : "回避";
+                  : mode === "parry"
+                    ? "パリィ"
+                    : "回避";
       if (ring.textContent !== cue) ring.textContent = cue;
       ring.style.color = remaining > windowMs ? "white" : "#ffd979";
       if (remaining < windowMs && !ring.dataset.cue) {
@@ -1792,8 +3016,87 @@ function timing(attack, duration, windup = null, canJump = false, mode = "") {
     tick();
   });
 }
+// Each encounter starts with fresh counters. Healing never erases damage taken.
+function evaluateBattle(win) {
+  const parts = partHits.filter((n) => n >= 2).length;
+  const rows = [
+    ["敵HP削減", win ? 3000 : Math.floor((3000 * (max[w] - life)) / max[w])],
+    [
+      "被害抑制",
+      win ? Math.max(0, 2000 - Math.round((2000 * stats.taken) / value(0))) : 0,
+    ],
+    [
+      "速攻",
+      win
+        ? Math.max(0, 1500 - 250 * Math.max(0, stats.turns - (w ? 5 : 3)))
+        : 0,
+    ],
+    [
+      "入力精度",
+      stats.attempts
+        ? Math.round((2500 * stats.successes) / stats.attempts)
+        : 0,
+    ],
+    ["崩し・破壊", Math.min(1000, 500 * (stats.breaks + parts))],
+  ];
+  const score = rows.reduce((sum, row) => sum + row[1], 0);
+  const grade = [
+    [9700, "SS"],
+    [9000, "S"],
+    [8000, "A"],
+    [6800, "B"],
+    [4000, "C"],
+    [0, "D"],
+  ].find(([threshold]) => score >= threshold)[1];
+  return { grade, score, rows, parts };
+}
+function showRating(win) {
+  const { grade, score, rows, parts } = evaluateBattle(win);
+  const card = $("#rating");
+  $("#earned").hidden = true;
+  if (win) award(score);
+  card.dataset.grade = grade;
+  $("#grade").textContent = grade;
+  $("#score").textContent = score.toLocaleString("ja-JP");
+  $("#pointsList").replaceChildren(
+    ...rows.map(([label, points]) => {
+      const row = document.createElement("div");
+      const amount = document.createElement("b");
+      amount.textContent = points.toLocaleString("ja-JP");
+      row.append(label, amount);
+      return row;
+    }),
+  );
+  $("#record").textContent =
+    stats.turns +
+    "手　被ダメージ " +
+    stats.taken +
+    "　入力成功 " +
+    stats.successes +
+    "/" +
+    stats.attempts;
+  $("#stats").textContent =
+    "ブレイク " +
+    stats.breaks +
+    "　被ブレイク " +
+    stats.ravenBreaks +
+    "　連撃中断 " +
+    stats.stops +
+    "　部位破壊 " +
+    parts +
+    "　追撃 " +
+    stats.strike +
+    "　回避 " +
+    stats.dodge +
+    "　パリィ " +
+    stats.parry +
+    "　跳躍 " +
+    stats.jump;
+}
 async function end(win) {
   const next = win && !w;
+  runDamage += stats.taken;
+  if (win && (gald() || vampire())) scatterMonster(20);
   const fallen = win ? enemy : hero;
   await fallen.animate(
     [
@@ -1802,28 +3105,32 @@ async function end(win) {
     ],
     { duration: 640, fill: "forwards" },
   ).finished;
-  $("h1").textContent = win ? (next ? "第一戦 勝利" : "完全勝利") : "敗北";
+  $("h1").textContent = win
+    ? next
+      ? ["第一戦", "第二戦", "第三戦"][roundIndex()] + " 勝利"
+      : "完全勝利"
+    : "敗北";
   $("dialog p").textContent = next
-    ? "HPを35回復してモルグランに挑みます"
+    ? gald()
+      ? "HP全回復・MP＋1　次戦は" + foes[0]
+      : vampire()
+        ? "HP＋50・秘薬＋1　次戦はモルグラン"
+        : "HP＋35　次戦は" + (route === fullRoute ? "ヴェスパー" : "モルグラン")
     : win
-      ? "レイブンは月蝕の橋を守り抜いた。"
-      : "レイブンは力尽きた。";
-  $("#stats").textContent =
-    stats.turns +
-    " ターン　追撃 " +
-    stats.strike +
-    "　回避 " +
-    stats.dodge +
-    "　パリィ " +
-    stats.parry +
-    "　跳躍 " +
-    stats.jump;
+      ? playerName() + "は月蝕の橋を守り抜いた。"
+      : playerName() + "は力尽きた。";
+  showRating(win);
   $("#upgrade").hidden = !(win && !next);
   if (win && !next) {
     progress.rank++;
+    if (route === fullRoute) progress.fullWins++;
     save();
     $("dialog p").textContent =
-      "RANK " + (progress.rank - 1) + " → " + progress.rank + "　＋3 pt";
+      "RANK " +
+      (progress.rank - 1) +
+      " → " +
+      progress.rank +
+      (route === fullRoute ? "　＋4 pt" : "　＋3 pt");
     $("#upgrade").textContent = "能力強化　残り " + points() + " pt";
   }
   $("#hard").hidden = next || (!win && !night);
@@ -1847,7 +3154,7 @@ async function end(win) {
     updateMusic();
     fallen.getAnimations().forEach((a) => a.cancel());
     delete main.dataset.view;
-    start(next ? 1 : 0);
+    start(route[next ? roundIndex() + 1 : 0]);
   };
   $("#home").onclick = () => {
     modal.close();
@@ -1855,16 +3162,35 @@ async function end(win) {
     showTitle();
   };
   learn(win);
-  rewards(win);
+  rewards(win && (duel() || w === 1));
   modal.showModal();
   modal.scrollTop = 0;
+  if (!reducedMotion.matches)
+    $("#grade").animate(
+      [
+        { opacity: 0, transform: "scale(1.6) rotate(-10deg)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 420, easing: "ease-out" },
+    );
   updateMusic();
+}
+// The horn combo lands with a short body impact and a lower, longer follow-through.
+function judgmentHit(index) {
+  const final = index === 3;
+  impactSound(index % 2 ? "kick" : "punch", true, false, final ? 1.08 : 0.94);
+  noise(680, 88, 0.14, 0.36, true);
+  tone(174 - index * 11, 55, final ? 0.42 : 0.26, 0.31, "triangle");
+  if (index >= 2)
+    setTimeout(
+      () => tone(84, 32, final ? 0.52 : 0.32, final ? 0.34 : 0.21),
+      32,
+    );
 }
 function pulseSound(result, index) {
   if (result === "pulse") {
-    const hz = [740, 930, 1175][index];
-    tone(hz, hz, 0.52, 0.19);
-    tone(hz * 2.01, hz * 2, 0.29, 0.065);
+    if (wolfPlayer()) return; // Impact follows the sprite contact frame.
+    impactSound(["rise", "dive", "sweepCut"][index], false, false, 0.8);
   } else if (result === "early") {
     tone(205, 165, 0.16, 0.23, "triangle");
     setTimeout(() => tone(205, 165, 0.16, 0.23, "triangle"), 110);
@@ -1877,9 +3203,10 @@ function pulseComplete() {
 async function eclipse() {
   charge = 0;
   main.classList.add("eclipse");
-  $("#cutName").textContent = wings ? "終ノ月蝕" : "月蝕";
+  $("#cutName").textContent = ultimateName();
   const cut = $("#cut");
-  if (!cut.querySelector("img")) cut.prepend(sprites[3].cloneNode());
+  if (!cut.querySelector("img"))
+    cut.prepend(sprites[wolfPlayer() ? 17 : 3].cloneNode());
   cut.hidden = false;
   tone(84, 420, 1.2, 0.2, "triangle");
   await cut.animate(
@@ -1892,24 +3219,30 @@ async function eclipse() {
     1100,
   ).finished;
   cut.hidden = true;
-  for (let k = 0; k < 32; k++) {
-    const feather = document.createElement("div");
-    feather.style =
-      "position:absolute;top:" +
-      Math.random() * 90 +
-      "%;left:-10%;height:12px;width:68px;background:linear-gradient(#060514 44%,#937791 50%,#140c28 57%);border-radius:100% 0;box-shadow:0 0 6px #e4d5ff;z-index:2";
-    field.append(feather);
-    feather.animate(
-      [
-        { transform: "rotate(30deg)" },
-        {
-          transform:
-            "translate(125vw,-15vh) rotate(" + Math.random() * 360 + "deg)",
-        },
-      ],
-      { duration: 500 + Math.random() * 400, delay: k * 14 },
-    ).onfinish = () => feather.remove();
-  }
+  if (wolfPlayer()) {
+    spark(hero, "#90ffdf");
+    spark(enemy, "#c9ffff");
+    for (const kind of ["cleave", "sweepCut", "thrust"])
+      bladeTrail(enemy, kind, "#9effe1");
+  } else
+    for (let k = 0; k < 32; k++) {
+      const feather = document.createElement("div");
+      feather.style =
+        "position:absolute;top:" +
+        Math.random() * 90 +
+        "%;left:-10%;height:12px;width:68px;background:linear-gradient(#060514 44%,#937791 50%,#140c28 57%);border-radius:100% 0;box-shadow:0 0 6px #e4d5ff;z-index:2";
+      field.append(feather);
+      feather.animate(
+        [
+          { transform: "rotate(30deg)" },
+          {
+            transform:
+              "translate(125vw,-15vh) rotate(" + Math.random() * 360 + "deg)",
+          },
+        ],
+        { duration: 500 + Math.random() * 400, delay: k * 14 },
+      ).onfinish = () => feather.remove();
+    }
   camera(
     [
       [0, 0, 0, 1, 0],
@@ -1919,16 +3252,26 @@ async function eclipse() {
     1300,
   );
   await wait(320);
-  const name = wings ? "終ノ月蝕" : "月蝕";
+  const name = ultimateName();
   let success = 0;
   for (const [i, time] of [1200, 1020, 860].entries()) {
-    draw("「今！」でSpace または月蝕をタップ");
+    draw("「今！」でSpace または" + name + "をタップ");
     const result = await timing(true, time, null, false, "pulse");
     const ok = result === "pulse";
     const label = ok ? "成功" : result === "early" ? "早い" : "遅い";
     if (ok) {
       success++;
-      bladeTrail(enemy, ["rise", "dive", "sweepCut"][i], "#a7ccff");
+      if (wolfPlayer()) {
+        mp = Math.min(5, mp + 1);
+        const step = ["thrust", "sweepCut", "cleave"][i];
+        attackPose(step, false);
+        setTimeout(() => {
+          bladeTrail(enemy, step, "#90ffdf");
+          spark(enemy, "#b2ffed");
+          judgmentHit(i);
+        }, swings[step].delay);
+        draw(name + "　◆　MP " + mp + " / 5");
+      } else bladeTrail(enemy, ["rise", "dive", "sweepCut"][i], "#a7ccff");
     }
     pulseSound(result, i);
     if (ok)
@@ -1944,24 +3287,31 @@ async function eclipse() {
     response.dataset.judgment = ok ? "good" : "miss";
     ring.textContent = label;
     $("#hint").textContent = ok
-      ? "成功！　威力 ＋15"
+      ? "成功！　威力 ＋" + pulseBonus()
       : result === "early"
         ? "少し早い！　次は輪が重なるまで待とう"
         : "遅い！　次はもう少し早く";
     await wait(460);
     delete response.dataset.judgment;
   }
-  const amount = (wings ? 125 : 80) + 15 * success + bonus(4) + chainPower(4);
-  if (success === 3) pulseComplete();
+  const amount = eclipseDamage(success);
+  const critical = rollCritical();
+  if (success === 3) {
+    stats.perfectMoon = true;
+    pulseComplete();
+  }
   response.dataset.judgment = "summary";
-  ring.textContent = success === 3 ? "全段成功！" : "威力 ＋" + success * 15;
+  ring.textContent =
+    success === 3 ? "全段成功！" : "威力 ＋" + success * pulseBonus();
   $("#hint").textContent =
-    (success === 3 ? "皆既月蝕" : name) + "　総ダメージ " + amplified(amount);
+    (success === 3 && !wolfPlayer() ? "皆既月蝕" : name) +
+    (critical ? "　会心 " : "　総ダメージ ") +
+    enemyDamage(amount, critical);
   await wait(1000);
   response.hidden = true;
 
   delete response.dataset.judgment;
-  const finalMotion = wings ? "dive" : "cleave";
+  const finalMotion = wolfPlayer() ? "thrust" : wings ? "dive" : "cleave";
   const contact = swings[finalMotion].delay / 1100;
   camera(
     [
@@ -1973,7 +3323,15 @@ async function eclipse() {
     ],
     1100,
   );
-  await strike(amount, 25, true, false, finalMotion);
+  await strike(
+    amount,
+    wolfPlayer() ? 25 + 10 * success : 16 + 3 * success,
+    true,
+    false,
+    finalMotion,
+    critical,
+  );
+  setHeat(0);
   main.classList.remove("eclipse");
 }
 async function act(i) {
@@ -1983,14 +3341,20 @@ async function act(i) {
 
   updateMusic();
   tone(590, 280, 0.15);
-  main.dataset.view = i === 0 || i === 2 || i === 4 ? "attack" : "guard";
+  main.dataset.view =
+    i === 0 || i === 2 || i === 4 || i === 5 ? "attack" : "guard";
   draw(
     [
-      "攻撃　◆　追撃の構え",
-      "レイブンは身を守っている",
-      "秘技　◆　黒羽斬",
+      wolfPlayer() ? "速突き　◆　命中で体勢回復" : "攻撃　◆　追撃の構え",
+      playerName() + "は身を守っている",
+      wolfPlayer() ? "魔角三連斬　◆　３連撃" : "黒羽斬　◆　２連撃",
       "秘薬を使った",
-      "秘奥義　◆　月蝕",
+      "秘奥義　◆　" + ultimateName(),
+      lastStand()
+        ? lowName() + "　◆　命中でHP回復"
+        : wolfPlayer()
+          ? "足払い　◆　魔角三連斬へ連携"
+          : "崩し突き　◆　追撃の構え",
     ][i],
   );
   const combo = linkFor(i);
@@ -2004,36 +3368,69 @@ async function act(i) {
     }
     await wait(450);
   }
+  if (i === 1) steadyRaven(35);
   const before = stagger;
-  if (i === 4) await eclipse();
-  else if (i === 3) {
+  const lifeBefore = life;
+  let nextLink = i;
+  if (i === 4) {
+    disperse();
+    await eclipse();
+  } else if (i === 3) {
     pots--;
     effect(hero, "+" + Math.min(50 + bonus(5), value(0) - hp), "#89ffcd");
     hp = Math.min(value(0), hp + 50 + bonus(5));
     tone(230, 940, 0.68);
   } else {
-    mp = Math.min(5, mp + [1, 2, -3][i]);
-    if (i !== 1) {
+    mp = Math.min(5, mp + [1, 2, -3, 0, 0, -1][i]);
+    if (i === 2) {
+      await wait(490);
+      if (!(await multiSlash()) && wolfPlayer()) nextLink = null;
+    } else if (i !== 1) {
       await wait(490);
       const result = await timing(true, 1200);
-      let n = skillDamage(i ? 2 : 1) + (i === 2 ? chainPower(2) : 0);
+      let n =
+        i === 5
+          ? thrustDamage()
+          : skillDamage(1);
       if (result === "strike") {
         gainWing();
         announce("PERFECT");
-        n += i ? 24 : 10;
+        n += i === 5 ? 14 : 10;
       } else if (result === "early") announce("早すぎる");
-      if (wings && i === 2) n += 30;
-      const motion = i === 2 ? blackFeatherMotion() : playerMotion();
-      const evaded = enemyEvades(result);
-      if (evaded) await miss(motion, i === 2);
+      const transformed = i === 5 && lastStand();
+      const motion = transformed
+        ? wolfPlayer()
+          ? "cleave"
+          : "rise"
+        : wolfPlayer()
+          ? i === 5
+            ? "sweepCut"
+            : "thrust"
+          : i === 5
+            ? "thrust"
+            : playerMotion();
+      const evaded = !(wolfPlayer() && wings && i === 5) && enemyEvades(result);
+      if (wolfPlayer() && evaded) nextLink = null;
+      if (wolfPlayer() && !evaded && i === 0 && ravenStagger) {
+        const restored = Math.min(15, ravenStagger);
+        steadyRaven(restored);
+        effect(hero, "体勢 −" + restored, "#86ffdf");
+      }
+      if (evaded) await miss(motion, false);
       else
         await strike(
           n,
-          (i ? 42 : 34) + (result === "strike" ? 8 : 0),
-          i === 2,
+          breakPower(i) + (result === "strike" ? 8 : 0),
+          false,
           false,
           motion,
         );
+      if (transformed && !evaded) {
+        const heal = Math.min(value(0) - hp, Math.ceil(value(0) * 0.2));
+        hp += heal;
+        effect(hero, "HP +" + heal, "#83ffbd");
+        spark(hero, "#83ffbd");
+      }
       if (!evaded && wings && i === 0 && life) {
         await wait(560);
         await strike(
@@ -2059,53 +3456,156 @@ async function act(i) {
   }
   if (!life) return end(true);
   if (w && !awakened && life <= max[w] / 2) await awaken();
-  const skipped = interrupted || (before < 100 && stagger === 100);
+  if (swarm && life < lifeBefore) {
+    let remove = i === 0 ? 1 : 3;
+    swarm.ids = swarm.ids.filter((id) => id === swarm.core || remove-- <= 0);
+    renderSwarm();
+    draw("蝙蝠を散らした！");
+  }
+  let skipped = interrupted || (before < 100 && stagger === 100);
+  if (
+    !skipped &&
+    before < 100 &&
+    life < lifeBefore &&
+    [0, 2, 5].includes(i) &&
+    !danger() &&
+    !sweep() &&
+    !fierce() &&
+    !enemyGuarding() &&
+    !draining() &&
+    rollCounter()
+  ) {
+    await enemyTurn(false, true);
+    if (!life || !hp) return end(!life);
+    if (stagger === 100) {
+      skipped = true;
+      stats.stops++;
+      announce("反撃阻止");
+    }
+  }
   if (!skipped) await enemyTurn(i === 1);
+  if (swarm) disperse();
   if (!life || !hp) return end(!life);
   if (w && !awakened && life <= max[w] / 2) await awaken();
   delete main.dataset.view;
-  previousSkill = i;
-  if (!skipped) t++;
+  previousSkill = nextLink;
+  if (
+    vampire() &&
+    !swarmSeen &&
+    !skipped &&
+    stagger < 100 &&
+    (life <= max[w] * 0.6 || Math.random() < 0.25)
+  )
+    formSwarm();
+  if (!skipped) {
+    t++;
+    forecast();
+  }
   resetShot();
   busy = false;
   const upcoming = hitCount();
   draw(
-    stagger === 100
-      ? (skipped ? "敵の行動を阻止！　" : "") + "次の攻撃 ×1.5"
-      : danger()
-        ? "赤い大技！　反転 R で迎撃、または防御で軽減"
-        : charge === 4
-          ? "秘奥義「月蝕」が発動可能です"
-          : upcoming > 1
-            ? upcoming + "連撃に備えよう"
-            : t % 3 === 2
-              ? "薙ぎ払い！ 青い合図で跳躍反撃"
-              : "コマンドを選択してください",
+    swarm
+      ? "精密射撃で赤い瞳と金の首飾りを狙え！"
+      : stagger === 100
+        ? (skipped ? "敵の行動を阻止！　" : "") + "次の攻撃 ×1.5"
+        : danger()
+          ? "赤い大技！　反転 R で迎撃、または防御で軽減"
+          : fierce()
+            ? parryOnly()
+              ? "紫の攻撃は回避不可！　E でパリィ"
+              : "橙の攻撃はパリィ不可！　Q で回避"
+            : charge === 4
+              ? "秘奥義「" + ultimateName() + "」が発動可能です"
+              : upcoming > 1
+                ? upcoming + "連撃に備えよう"
+                : t % 3 === 2
+                  ? "薙ぎ払い！ 青い合図で跳躍反撃"
+                  : "コマンドを選択してください",
   );
 }
-async function enemyTurn(guarding) {
+async function enemyTurn(guarding, counter = false) {
   main.dataset.view = "defend";
   let chain = 0;
-  const count = hits;
+  const count = counter ? 1 : hits;
+  stats.attacked = true;
+
+  if (count === 0) {
+    announce("防御に専念");
+    draw(foeName() + "は守りを固めている");
+    await wait(650);
+    return;
+  }
+  const pattern = !counter && comboActive() ? rhythm.slice(0, count) : null;
+  if (counter) {
+    announce("COUNTER");
+    tone(180, 780, 0.28, 0.2, "triangle");
+    spark(enemy, "#ff467a");
+  }
+  if (fierce()) {
+    announce(parryOnly() ? "回避不可" : "パリィ不可");
+    tone(260, 77, 0.43, 0.22, "triangle");
+    setTimeout(() => tone(220, 62, 0.4, 0.2, "triangle"), 155);
+  }
   for (let j = 0; j < count; j++) {
     draw(
-      foes[w] +
-        "の" +
-        moveName() +
-        "！" +
-        (count > 1 ? "　" + (j + 1) + " / " + count : ""),
+      counter
+        ? "カウンター！　回避 Q ／ パリィ E"
+        : foeName() +
+            "の" +
+            moveName() +
+            "！" +
+            (count > 1 ? "　" + (j + 1) + " / " + count : ""),
     );
-    await wait(j ? 270 : 570);
-    const duration = j ? (j === 2 ? 1070 : 900) : [1380, 1190, 1700][t % 3];
-    const windup = enemyWindup(foeMotion(), duration);
+    const drainHit = draining() && j === count - 1 && stagger > 0;
+    if (drainHit) {
+      announce("吸勢斬");
+      tone(180, 540, 0.44, 0.13, "triangle");
+      draw("命中で敵の体勢回復　◆　回避・パリィで阻止");
+    }
+    response.classList.toggle("drainHit", drainHit);
+    const beat = pattern && beats[pattern[j]];
+    if (beat) {
+      $("#rhythm").textContent =
+        "第" +
+        (j + 1) +
+        "撃　" +
+        [...pattern].map((x, k) => (k === j ? "【" + x + "】" : x)).join(" ");
+      tone(pattern[j] === "溜" ? 170 : 440, 110, 0.18, 0.075, "triangle");
+    }
+    await wait(!j ? 570 : beat ? beat.gap : 270);
+    const duration = counter
+      ? 980
+      : beat
+        ? beat.duration
+        : j
+          ? j === 2
+            ? 1070
+            : 900
+          : [1380, 1190, 1700][t % 3];
+    const breaksBefore = stats.breaks;
+    const kind = gald()
+      ? ["cleave", "thrust", "dive", "rise"][t % 4]
+      : vampire()
+        ? j % 2
+          ? "sweepCut"
+          : "feint"
+        : foeMotion();
+    if (gald()) {
+      if (t % 4 === 1) spark(enemy, "#ff691c", 30, 42);
+      else tone(92, 38, 0.5, 0.18, "triangle");
+    }
+    const windup = enemyWindup(kind, duration, pattern?.[j]);
     windup.pause();
     const result = await timing(
       false,
       duration,
       windup,
       sweep() && j === count - 1,
-      danger() ? "reversal" : "",
+      danger() ? "reversal" : parryOnly() ? "parry" : fierce() ? "dodge" : "",
+      !counter && j === 0 && !danger() && !sweep() && rollFeint(),
     );
+    response.classList.remove("drainHit");
     enemy.classList.add("swing");
     setTimeout(() => enemy.classList.remove("swing", "blocked"), 460);
     const departure = getComputedStyle(enemy).transform;
@@ -2115,6 +3615,12 @@ async function enemyTurn(guarding) {
         duration: 410,
         easing: ease,
       });
+    if (
+      ["dodge", "jump", "parry", "perfectDodge", "reversal"].includes(result)
+    ) {
+      steadyRaven(result === "dodge" ? 10 : 20);
+      drawRavenStagger();
+    }
     if (["parry", "perfectDodge", "reversal"].includes(result)) gainWing();
     if (result === "reversal") {
       impactSound("parry", true);
@@ -2127,7 +3633,9 @@ async function enemyTurn(guarding) {
     } else if (result === "parry") {
       chain++;
       const perfect = count > 1 && chain === count;
-      announce(perfect ? "黒翼返し" : count > 1 ? "PARRY ×" + chain : "PARRY");
+      announce(
+        perfect ? spirit() + "返し" : count > 1 ? "PARRY ×" + chain : "PARRY",
+      );
       impactSound("parry", true);
 
       enemy.classList.add("blocked");
@@ -2141,7 +3649,11 @@ async function enemyTurn(guarding) {
       }
       await strike(skillDamage(3) * (perfect ? 3 : 1), 28, perfect, true);
       main.classList.remove("riposte");
-      draw(perfect ? "全段パリィ！　黒翼返し ×3" : "受け流して反撃！　MP +1");
+      draw(
+        perfect
+          ? "全段パリィ！　" + spirit() + "返し ×3"
+          : "受け流して反撃！　MP +1",
+      );
     } else if (result === "jump") {
       await jumpCounter();
     } else if (result === "dodge" || result === "perfectDodge") {
@@ -2167,14 +3679,55 @@ async function enemyTurn(guarding) {
     } else {
       chain = 0;
       if (result === "early") announce("早すぎる");
+      else if (result === "wrong")
+        announce(parryOnly() ? "回避不可！" : "パリィ不可！");
       else announce(guarding ? "GUARD" : "被弾");
-      const raw = Math.floor(damage / count) + (j < damage % count ? 1 : 0);
-      const n = guarding ? Math.round(raw * 0.2) : raw;
+      const raw = counter
+        ? Math.min(Math.ceil(value(0) * 0.2), Math.ceil(damage * 0.4))
+        : Math.floor(damage / count) + (j < damage % count ? 1 : 0);
+      if (!guarding && raw > 0)
+        ravenStagger = Math.min(100, ravenStagger + ravenPressure(count, j));
+      const broken = ravenStagger === 100;
+      const n = guarding
+        ? Math.round(raw * 0.2)
+        : broken
+          ? Math.round(raw * 1.5)
+          : raw;
+      drawRavenStagger();
+      if (broken) {
+        stats.ravenBreaks++;
+        announce(playerName() + " BREAK");
+        shatter();
+        spark(hero, "#ff724d");
+        main.classList.add("ravenBroken");
+      }
       await hit(enemy, hero, n);
+      if (vampire() && n > 0) siphon(n);
+      stats.taken += Math.min(n, hp);
       hp = Math.max(0, hp - n);
-      draw((guarding ? "防御　" : "") + n + " ダメージを受けた");
+      if (drainHit && n > 0 && hp)
+        recoverEnemy(rare?.id === "shade" ? 35 : 25, "吸勢斬");
+      draw(
+        (broken ? "体勢崩壊 ×1.5　" : guarding ? "防御　" : "") +
+          n +
+          " ダメージを受けた",
+      );
+      if (broken) {
+        await wait(470);
+        main.classList.remove("ravenBroken");
+        ravenStagger = 0;
+        drawRavenStagger();
+      }
     }
-    await wait(750);
+    if (life && j + 1 < count && stats.breaks > breaksBefore) {
+      stats.stops++;
+      announce("連撃中断");
+      draw("ブレイク！ 残り" + (count - j - 1) + "撃を阻止");
+      $("#rhythm").hidden = true;
+      await wait(550);
+      return;
+    }
+    await wait(pattern && j < count - 1 ? 440 : 750);
     if (!life || !hp) return;
   }
 }
@@ -2186,6 +3739,21 @@ buttons.forEach((b, i) => {
 function createWeather() {
   if (reducedMotion.matches) return;
   const sky = $("#sky");
+  for (let i = 0; i < 24; i++) {
+    const particle = document.createElement("span");
+    particle.className = "windParticle";
+    particle.style.cssText =
+      "--drift:" +
+      (-18 + Math.random() * 36) +
+      "vw;--lane:" +
+      Math.random() * 100 +
+      "%;--speed:" +
+      (4 + Math.random() * 5) +
+      "s;--delay:-" +
+      Math.random() * 10 +
+      "s";
+    sky.append(particle);
+  }
   // Rain passes behind the fighters in two depth planes.
   for (let i = 0; i < 2; i++) {
     const layer = document.createElement("div");
@@ -2256,25 +3824,81 @@ async function pose(src, name) {
   await img.decode();
   return img;
 }
+
+function copyPose(index, name) {
+  const img = sprites[index].cloneNode();
+  img.className = "pose " + name;
+  return img;
+}
+function wolfIdle() {
+  const idle = copyPose(1, "");
+  idle.className = "wolfIdle";
+  return idle;
+}
+const ravenGun = $("#gun").src;
 function showTitle() {
   busy = true;
 
   night = false;
   delete main.dataset.view;
   main.className = "opening";
+  setHeat(0);
+  delete main.dataset.encounter;
+  delete main.dataset.variant;
   gearLabels();
   displayRank();
   updateMusic();
-  hero.replaceChildren(sprites[0]);
+  main.classList.toggle("wolfPlayer", wolfPlayer());
+  foes[0] = wolfPlayer() ? "レイブン" : "アイン・ウォルフ";
+  const wolf = wolfPlayer();
+  $("#basicName").textContent = wolf ? "速突き" : "攻撃";
+  $("#skillName").textContent = wolf ? "魔角三連斬" : "黒羽斬";
+  $("#lowName").textContent = wolf ? "足払い" : "崩し突き";
+  $("#pulseName").textContent = wolf ? "断罪乱舞" : "月蝕";
+  $("#cut small").textContent = wolf ? "JUDGMENT" : "ECLIPSE";
+  $("#wolfGuide").hidden = !wolf;
+  for (const [i, name] of [
+    [1, wolf ? "速突き" : "通常攻撃"],
+    [2, $("#skillName").textContent],
+  ]) {
+    const row = all("#attributes .attribute")[i];
+    row.querySelector("span").textContent = name + "　+" + attributes[i][2];
+    row.firstElementChild.setAttribute("aria-label", name + "を戻す");
+    row.lastElementChild.setAttribute("aria-label", name + "を上げる");
+    relics[i - 1][2] = name;
+  }
+  relics[4][2] = $("#pulseName").textContent;
+  $("#fighterName").textContent = playerName();
+  hero.setAttribute("aria-label", playerName());
+  $("aside meter").setAttribute("aria-label", playerName() + "のHP");
+  $("#ravenBreak").setAttribute("aria-label", playerName() + "のブレイク");
+  $("#cut img")?.remove();
+  $("#gun").src = wolfPlayer() ? sprites[15].src : ravenGun;
+  $("#trophies").disabled = false;
+  $("#trophies").textContent = "🏆 トロフィー " + trophyCount();
+  $("#wolfChoice").setAttribute("aria-pressed", wolfPlayer());
+  $("#ravenChoice").setAttribute("aria-pressed", !wolfPlayer());
+  $(".subtitle").textContent = wolfPlayer()
+    ? "月蝕の橋　／　アイン・ウォルフ"
+    : "月蝕の橋";
+  hero.replaceChildren(wolfPlayer() ? wolfIdle() : sprites[0]);
   enemy.replaceChildren();
   $("#begin").textContent = "戦闘開始";
   $("#begin").disabled = false;
 }
+function routeLabel() {
+  $("#route").textContent = route === fullRoute ? "4連戦　⇄" : "2連戦　⇄";
+}
+$("#route").onclick = () => {
+  route = route === fullRoute ? shortRoute : fullRoute;
+  routeLabel();
+};
+routeLabel();
 $("#begin").onclick = () => {
   main.classList.remove("opening");
   enableMusic();
   tone(580, 130, 0.35);
-  start(0);
+  start(route[0]);
   field.animate([{ opacity: 0.2 }, { opacity: 1 }], 520);
 };
 
@@ -2294,6 +3918,16 @@ Promise.all([
   pose("@KICK", "kick"),
   pose("@HORIZONTAL", "sweepCut"),
   pose("@CLEAVE", "cleave"),
+  pose("@WLUNGE", "thrust"),
+  pose("@WSLASH", "sweepCut"),
+  pose("@WSTEP", "dodge"),
+  pose("@GOLEM", "monster"),
+  pose("@LAVA", "monster"),
+  pose("@VAMPIRE", "monster"),
+  ...Object.entries(downPoses).map(async ([name, entry]) => {
+    entry.image = await pose(entry.src, "down down-" + name);
+    return entry.image;
+  }),
 ])
   .then((x) => {
     sprites = x;

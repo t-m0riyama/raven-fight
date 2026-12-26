@@ -10,7 +10,7 @@
   </head>
   <body>
     <main class="opening">
-      <div id="titleScreen">
+      <button id="trophies" disabled>♜ トロフィー</button><button id="route"></button><div id="titleScreen">
         <div class="sigil" aria-hidden="true">✦</div>
         <div role="heading" aria-level="1" class="wordmark">RAVEN <span>FIGHT</span></div>
         <div class="subtitle">月蝕の橋</div>
@@ -24,9 +24,11 @@
         <span id="turn"></span><div id="wearing"></div><button id="aim" disabled>◎ 精密射撃　F</button><button id="wing" disabled></button><button id="rush" hidden>ラッシュ X</button><div id="chainHint"></div>
       </header>
       <aside>
-        レイブン
+        <span id="fighterName">レイブン</span>
         <small></small>
-        <meter aria-label="レイブンのHP" max="120"></meter>
+        <meter aria-label="レイブンのHP" max="150"></meter>
+        <div id="ravenBreak" role="meter" aria-label="レイブンのブレイク" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="ravenFill"></div><span id="ravenLabel"></span></div>
+        <div id="heat" role="meter" aria-label="ヒート" aria-valuemin="0" aria-valuemax="100"><div id="heatFill"></div><span id="heatText"></span></div>
         <label id="power"></label>
         <button
           id="ultimate"
@@ -37,12 +39,13 @@
           <b id="moonName">月蝕</b>　
           <span></span>
         </button>
+        <button id="pierce" disabled><kbd>6</kbd> <b id="lowName">崩し突き</b> <span></span></button>
       </aside>
       <aside>
         <span id="nameplate"></span>
         <small></small>
         <meter aria-label="敵のHP"></meter>
-        <div id="breakBar"><div id="breakFill"></div><span id="breakLabel"></span></div><label id="intent"></label>
+        <div id="breakBar"><div id="breakFill"></div><span id="breakLabel"></span></div><label id="intent"></label><div id="guardNotice" hidden></div><div id="rhythm" hidden></div><div id="trait" hidden></div>
       </aside>
       <section>
         <div id="lens"><div id="world">
@@ -59,7 +62,7 @@
             <svg viewBox="0 0 24 24">
               <path d="M7 15L18 3l4-1-1 5L10 18M4 12l9 9M2 22l6-6" />
             </svg>
-            攻撃
+            <span id="basicName">攻撃</span>
             <sub>24 ダメージ ・ MP +1</sub>
           </button>
           <button>
@@ -75,7 +78,7 @@
             <svg viewBox="0 0 24 24">
               <path d="M2 21Q4 2 22 2Q20 20 6 17L18 6Z" />
             </svg>
-            黒羽斬
+            <span id="skillName">黒羽斬</span>
             <sub>70 ダメージ ・ MP −3</sub>
           </button>
           <button>
@@ -114,14 +117,29 @@
           <span>反撃 ・ MP +1</span>
         </button>
         <button data-action="jump">跳躍　Space<span>飛び越えて反撃</span></button><button data-action="reversal">反転　R<span>成功で大反撃</span></button>
-        <button data-action="pulse">月蝕　Space<span>輪を合わせる</span></button>
+        <button data-action="pulse"><b id="pulseName">月蝕</b>　Space<span>輪を合わせる</span></button>
         <div id="hint"></div>
       </div>
     </main>
+    <template id="auraTemplate">
+      <div class="crest" aria-hidden="true">
+        <div class="ravenSigil"><div class="nearWing"></div><div class="farWing"></div></div>
+        <div class="hornSigil"></div>
+        <div class="soulDust"></div>
+      </div>
+      <div class="heatSparks" aria-hidden="true"></div>
+    </template>
     <dialog>
       <h1></h1>
       <p></p>
-      <output id="stats"></output><div id="mastery"></div><div hidden id="loot"><div id="lootTitle"></div><div id="choices"></div></div>
+      <div id="rating" aria-label="戦闘評価">
+        <div class="ratingTop">
+          <div class="gradeBox">戦闘評価<output id="grade"></output></div>
+          <div class="scoreBox">SCORE<div><output id="score"></output> / 10,000</div></div>
+        </div>
+        <div id="record"></div>
+        <details><summary>採点の内訳と戦績</summary><div id="pointsList"></div><output id="stats"></output></details>
+      </div><div id="earned" hidden></div><div id="mastery"></div><div hidden id="loot"><div id="lootTitle"></div><div id="choices"></div></div>
       <button hidden id="upgrade"></button>
       <button id="again"></button>
       <button id="home">タイトルへ戻る</button>
@@ -130,7 +148,7 @@
     <dialog id="scope" aria-label="精密射撃">
       <div id="aimHeading">精密射撃<div id="aimInfo"></div></div>
       <button id="returnAim">戻る　Esc</button>
-      <div id="sight">
+      <div id="batTargets"></div><div id="sight">
         <canvas id="quarry"></canvas>
         <button class="mark" aria-label="頭を狙う">1</button>
         <button class="mark" aria-label="胴を狙う">2</button>
@@ -149,12 +167,33 @@
        <h2>装備変更</h2><p>所持品から1つ選んで装備します。</p>
        <div id="collection"></div><button id="closeGear">戻る</button>
     </dialog>
-    <dialog id="guide" aria-labelledby="guideTitle">
+    <dialog id="hall" aria-label="トロフィーと操作キャラクター">
+        <h2>トロフィー</h2>
+        <div id="fighters"><button id="ravenChoice">レイブン</button><button id="wolfChoice">アイン・ウォルフ</button></div>
+        <p id="unlock"></p><div id="trophyList"></div>
+        <button id="closeHall">タイトルに戻る</button>
+      </dialog>
+      <dialog id="guide" aria-labelledby="guideTitle">
       <h2 id="guideTitle">戦闘指南</h2>
-      <p><b>月蝕の3連撃</b><br>「今！」に合わせてSpaceか月蝕ボタンを1回ずつ入力。成功ごとに威力＋15。成功は高い響き、早押しは低い音が2回、遅れは下がる音。全段成功で特別な合図が鳴ります。</p>
-      <p><b>敵の回避</b><br>通常攻撃と黒羽斬はアイン・ウォルフが15％、モルグランが8％の確率で回避します。追撃成功時とブレイク中は必中です。</p>
+      <p><b>HEAT　攻めるほど高まるリスク</b><br>追撃・回避・パリィ・跳躍・反転・蝙蝠の本体射撃の成功で＋15、失敗で−20。黒羽斬や魔角三連斬、敵の連撃は1段ずつ判定します。50以上で足元に橙の炎が出ます。覚醒中はレイブンの背に蒼い光を帯びた黒翼、ウォルフの背後に魔角を持つ悪魔の幻影が現れます。100で与ダメージ＋40％、被ダメージ＋30％。被弾時はダメージ決定後に減少。月蝕と断罪乱舞は発動時のヒートを維持し、攻撃後に0に戻ります。各戦の開始時も0です。</p>
+      <p id="wolfGuide" hidden><b>アイン・ウォルフの剣技</b><br>ヤギ頭の悪魔と契約し、その力で人々を守る正義のハンター。<br>① 速突きは命中で自分の体勢を15回復。⑥ 足払いは低い薙ぎ払いで敵の体勢を55削ります。命中後、次の手で③ 魔角三連斬を使うと合計威力＋30。魔角三連斬は斬り込み、横薙ぎ、突きの3連撃で、ブレイク倍率は全段に適用。各段の輪に合わせてSpaceか追撃を1回ずつ入力。成功した段は必中で威力＋12／6／6、ブレイク量＋4／2／2。⑤ 断罪乱舞は必中で、入力成功ごとにMP＋1、ブレイク量＋10。魔角覚醒中は足払いも必中。通常攻撃・黒羽斬・月蝕の強化は速突き・魔角三連斬・断罪乱舞に引き継がれます。</p>
+      <p><b>熔岩の門番・ガルド</b><br>装甲中はダメージ30％減。ブレイク蓄積は1.5倍。装甲を砕くと以降のダメージが1.3倍になります。橙の熔岩吐息は回避、青の地砕は跳躍で反撃。</p>
+      <p><b>夜伯・ヴェスパー</b><br>吸血で与ダメージの半分を回復し、攻撃力が上昇。蝙蝠に分裂したら精密射撃で赤い瞳と金の首飾りを探します。数字かタップで本体に当てると即ブレイク。通常攻撃で1匹、MP技で3匹を散らし、奥義は変身を解除。群れは攻撃後に人型に戻ります。</p>
+      <p><b>戦闘評価</b><br>各戦で敵HP削減3000点、勝利時の被害抑制2000点・速攻1500点、入力精度2500点、ブレイクと部位破壊が各500点で計1000点まで。合計9700点からSS、9000点からS、8000点からA、6800点からB、4000点からC、未満はD。育成ランクとは別の評価です。</p>
+      <p><b>月蝕の3連撃</b><br>「今！」に合わせてSpaceか月蝕ボタンを1回ずつ入力。必中。成功ごとに強化後の黒羽斬の威力の30％を加算（最低＋30）。成功は斬撃音、早押しは低い音が2回、遅れは下がる音。全段成功で特別な合図が鳴ります。</p>
+      <p><b>瀕死の技変化</b><br>HP30％以下でMP1の技がレイブンは「吸命斬」、ウォルフは「贖罪斬」に変化。命中で最大HPの20％を回復。従来の連携も有効。</p>
+      <p><b>紫の攻撃　回避不可</b><br>通常の敵行動の15％で発生。紫はパリィ E、橙は回避 Q。どちらも両ボタンが表示され、誤った方を押すと被弾します。</p>
+      <p><b>高ランクの敵</b><br>ランク20から通常の初撃に10％でフェイント。輪が戻ったら再び縮むまで待ちましょう。ランク40から通常の構えの敵に攻撃・MP技を当てると、5％で敵の手番前にカウンター。回避・パリィ可能。ブレイク中と奥義は安全です。</p>
+      <p><b>橙色の攻撃　パリィ不可</b><br>通常の敵行動の20％で発生。橙色の輪に合わせてQか回避ボタンで避けます。連撃中は全段パリィ不可。ジャスト回避も狙えます。</p>
+      <p><b>クリティカル</b><br>通常攻撃、崩し突き、黒羽斬、月蝕、反撃は15％で威力1.5倍。金色のCRITICALとダメージが表示されます。ブレイクの倍率とも重なります。</p>
+      <p><b>敵の防御態勢</b><br>通常の敵行動の25％で発生。水色の盾が出ている間、敵の被ダメージは35％減り、回避率は15ポイント上がります。敵の攻撃は1回減り、単発攻撃なら防御に専念します。ブレイクで解除。追撃成功時と月蝕は必中です。</p>
+      <p><b>敵の回避</b><br>通常攻撃・崩し突き・黒羽斬はガルドが0％、対人戦が15％、ヴェスパーが20％、モルグランが8％の確率で回避します。追撃成功時とブレイク中は必中です。</p>
       <p><b>黒翼覚醒　W</b><br>追撃・パリィ・ジャスト回避・反転に合計4回成功すると発動可能。3行動の間、通常攻撃に半分の威力の追撃、黒羽斬に高速斬撃＋30、終ノ月蝕に＋45。射撃とラッシュは行動を消費しません。</p>
-      <p><b>ブレイクラッシュ　X</b><br>ブレイク中に一度、Xまたはラッシュで開始。2.5秒間にSpaceかボタン連打で最大8撃。次の攻撃の1.5倍補正は残ります。</p>
+      <p><b>ブレイクラッシュ　X</b><br>ブレイク中に一度、Xまたはラッシュで開始。2.5秒間にSpaceかボタン連打で最大8撃（4撃目でMP＋1、8撃目は威力3倍と月蝕ゲージ＋1）。通常攻撃の1/5と黒羽斬の1/14の高い方を切り上げて1撃の威力にします。次の攻撃の1.5倍補正は残ります。</p>
+      <p><b>変速三連</b><br>通常の敵行動の25％で発生。予告は左から順に、速は速攻、斬は通常、溜は構えてからの一撃です。橙色の連撃は全段回避で対処します。</p>
+      <p><b>覇王種</b><br>ランク10の倍数では両戦とも出現。HP＋40％、攻撃力＋25％、変速三連の確率は50％。勝利時は金翼装備から選べます。</p>
+      <p><b>敵の体勢回復</b><br>回避で12、防御態勢で攻撃を受けると1手に1回15、敵のブレイク蓄積が減少。ブレイク成立後は回復しません。緑の吸勢斬は命中時に25回復します。連撃では最終打だけが対象。回避かパリィで阻止できます。</p>
+      <p><b>特別な希少種</b><br>氷晶（3％）は防御態勢45％、紅蓮（1％）は変速三連55％、幽冥（0.5％）は吸勢斬45％・回復35。討伐時に選んだ金翼装備はそれぞれLv.＋2、＋3、＋4。覇王種のランクでは出現しません。</p>
       <p><b>金翼の希少種</b><br>各戦8%で現れる金色の強敵。HP＋20%、威力＋15%。勝利報酬で選んだ装備は金翼になり、装備中は同レベルの通常品の1.5倍（端数切り上げ）。強化後も金翼は残ります。</p>
       <p><b>スキルチェイン</b><br>連続する自分の行動で発動。防御→攻撃でHP＋12、攻撃→黒羽斬で威力＋18、黒羽斬→月蝕で威力＋25。射撃・反撃は順番に含みません。</p>
       <p><b>部位破壊と反転</b><br>同じ部位を2回撃つと破壊。角・王冠は特殊攻撃を封印、胴は以降の攻撃技のブレイク＋15、腕は以降の敵の威力を25%軽減。覚醒しても破壊は継続します。</p>
@@ -162,7 +201,9 @@
       <p><b>装備の習得</b><br>同じ装備を着けて累計3勝すると外してもLv.1相当の効果が残ります。装着時は装備レベルの効果が優先されます。</p>
       <p><b>F　精密射撃</b><br>行動前に1回、MPを1使って発射。頭は通常攻撃の75%のダメージ、胴はブレイク＋35、腕は次撃を40%弱めます。射撃後も通常行動ができ、ブレイク倍率は消費しません。</p>
       <p><b>Space　跳躍反撃</b><br>3ターンごとの薙ぎ払い（連撃なら最後の一撃）に青い合図が出たら、輪が重なる瞬間に跳躍。成功すると通常攻撃と同じダメージで反撃し、ブレイク＋32。回避とパリィも選べます。</p>
-      <p><b>ブレイク</b><br>攻撃で34、黒羽斬で42、月蝕で25、パリィで28蓄積。追撃成功でさらに8。100で次の攻撃技が1.5倍。自分の攻撃で崩すと敵の手番を飛ばせます。</p>
+      <p><b>レイブンのブレイク</b><br>単発被弾＋30、連撃は1撃＋20、薙ぎ払いと赤い大技は＋45。100に達した一撃の被ダメージが1.5倍になり、ゲージは0に戻ります。防御で−35、その手番の蓄積も無効。回避で−10、ジャスト回避・パリィ・跳躍・反転で−20。</p>
+      <p><b>敵のブレイク耐性</b><br>ランク4から1ランクごとに蓄積量が1％減少（最大25％）。破城の指輪は精密射撃から敵の手番終了まで最初の蓄積にのみ加算。通常品＋18、金翼＋27が上限です。</p>
+      <p><b>ブレイク</b><br>通常攻撃で34、崩し突き（6・MP1）で50、黒羽斬で24、月蝕で16〜25（入力成功ごとに＋3）、パリィで28蓄積。追撃成功でさらに8。100で次の攻撃技が1.5倍。自分の攻撃で崩すと敵の手番を飛ばせます。パリィなどの反撃で崩すと連撃の残りを阻止します。</p>
       <p><b>連続パリィと覚醒</b><br>敵の連撃を全段パリィすると「黒翼返し」が発動。最後の反撃が3倍になります。ボスは残りHP半分以下で覚醒します。</p>
       <p><b>戦利品</b><br>勝利ごとに3択から1つ選んで装備。重複するとレベルが上がり、タイトルで付け替えられます。選ばずに進むと報酬を見送ります。</p>
       <p>
@@ -171,7 +212,7 @@
       <p>
         <b>1 攻撃　2 防御　3 黒羽斬　4 秘薬</b>
         <br />
-        攻撃と防御でMPを蓄え、黒羽斬で大ダメージ。防御はタイミングに失敗しても被害を約8割軽減。秘薬は2戦で2本まで。
+        攻撃と防御でMPを蓄え、黒羽斬は2連撃。輪に合わせて追撃を2回入力し、成功した段は必中で威力＋12、ブレイク＋4。防御はタイミングに失敗しても被害を約8割軽減。秘薬は2戦で2本まで。
       </p>
       <p>
         <b>白い輪が金の輪に重なる瞬間</b>
@@ -182,9 +223,9 @@
       <p>
         <b>5 月蝕</b>
         <br />
-        追撃・回避・パリィ・跳躍の合計4回成功で解放。MP消費なし。3回の輪に合わせてSpaceか画面ボタンで入力し、80ダメージに成功ごとに15加算。成功回数とMPは次戦に引き継ぐ。
+        追撃・回避・パリィ・跳躍の合計4回成功で解放。MP消費なし。3回の輪に合わせてSpaceか画面ボタンで入力し、入力に失敗しても必中。基本威力は能力・装備込みの黒羽斬＋42。成功回数とMPは次戦に引き継ぐ。
       </p>
-      <p><b>ランクと強化</b><br>2連勝でランクが1上がり、敵のHPと攻撃力が増加。獲得した3ポイントは結果画面かタイトルで使えます。</p>
+      <p><b>ランクと強化</b><br>4連勝でランク＋1、強化＋4ポイント。タイトルの切替で従来の2連戦（＋3ポイント）も選べます。獲得ポイントは結果画面かタイトルで使えます。</p>
       <label>
         <input type="checkbox" id="assist" />
         タイミング判定をゆるくする
