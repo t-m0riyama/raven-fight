@@ -2527,6 +2527,24 @@ canvas {
   position: absolute;
   inset: 0;
 }
+/* warm() needs these images painted, so the opacity must stay above zero. */
+#warmup {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.004;
+  will-change: transform;
+  pointer-events: none;
+}
+#warmup:empty {
+  display: none;
+}
+#warmup img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 5px #03070b88);
+}
 @media (prefers-reduced-motion: no-preference) {
   #enemy.swing[data-motion="sweepCut"] .blow {
     rotate: 9deg;

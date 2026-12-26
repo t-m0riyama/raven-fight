@@ -20,6 +20,7 @@ ls tests/*.cjs | xargs -P 2 -I{} node {}             # all tests
 - Run everything from the repository root. Some tests open `index.html` relative to the working directory.
 - Tests load the generated `index.html`, not `src/`. Always build first.
 - Input is judged in real time, and pages have load timeouts. On a busy machine a `page.goto` timeout says nothing about the game: rerun that test alone.
+- On Apple Silicon, Playwright may start Chrome under Rosetta, which makes page scripts over ten times slower. `DEBUG=pw:browser` then logs a line with `Rosetta`. Run `arch -arm64 /path/to/real/node tests/<name>.cjs` with the Node binary itself, not an asdf shim. Never judge frame rates under Rosetta.
 - Some tests save screenshots when `SCREENSHOT=<path>` or `PREVIEW=1` is set.
 
 ## Build
@@ -48,6 +49,7 @@ A turn flows through these functions:
 - `act(i)` uses the button index, which differs from the key: 0 attack, 1 guard, 2 Black Feather, 3 potion, 4 ultimate, 5 low skill (key 6). Chains and break power use the same index.
 - The player is Raven or Wolf (`wolfPlayer()`), and the other one is the duel opponent. Check skill, sprite and label changes for both.
 - `sprites` is indexed by position in the `Promise.all` list at the end of the file. Append new poses after the existing ones and before `downPoses`.
+- `pose()` does not decode images. `warm()` paints the player's and the enemy's poses almost invisibly at the title and at `start()`, so their first use does not stall. Add new poses to `heroPoses()` or `foePoses()`.
 - Progress is stored in `localStorage` under `raven.moonbridge.v1`. Validation and defaults near the top keep old saves loading; new fields need a default there.
 - Animations must respect `reducedMotion`.
 
