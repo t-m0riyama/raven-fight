@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+.claude/worktrees/
+
+# Local music masters and unused drafts. build.py does not embed these.
+/assets/audio/music-48s-8ee6cf8be17d.*
+/assets/audio/music-48s-b6e1a876d282.*
+/assets/gald.png
+/assets/gald-golem.png
+/assets/gald-lava.png
+/assets/sovereign-preview.png
