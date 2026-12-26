@@ -11,9 +11,14 @@ const path = require("node:path");
     });
     const errors = [];
     p.on("pageerror", (e) => errors.push(e));
-    await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href);
+    await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
     await p.tap("#begin");
     await p.evaluate(() => {
+      rollCritical = () => false;
+      rollGuard = () => false;
+      rollDrain = () => false;
+      rollRhythm = () => null;
+      rollFierce = () => false;
       rollRare = () => false;
       const emit = tone;
       window.cues = [];
@@ -28,10 +33,12 @@ const path = require("node:path");
         emit(...args);
       };
       enemyTurn = async () => {};
+      enemyEvades = () => true;
     });
     for (const perfect of [false, true]) {
       await p.evaluate(() => {
         start(0);
+        start(1);
         charge = 4;
         draw("");
         cues.length = 0;
@@ -77,19 +84,39 @@ const path = require("node:path");
               "pulse",
               "pulse",
               "pulse",
-              "皆既月蝕　総ダメージ 125",
+              "皆既月蝕　総ダメージ 202",
               true,
               0,
               false,
             ]
-          : ["early", "pulse", "late", "月蝕　総ダメージ 95", false, 2, true],
+          : ["early", "pulse", "late", "月蝕　総ダメージ 142", false, 2, true],
       );
       await p.waitForFunction(() => !busy);
       assert.deepEqual(
         await p.evaluate(() => [life, response.hidden, !$("#pulseScore")]),
-        [perfect ? 10 : 40, true, true],
+        [perfect ? 143 : 203, true, true],
       );
     }
+    const upgraded = await p.evaluate(async () => {
+      progress.rank = 12;
+      progress.spent[2] = 10;
+      progress.relics[1] = 4;
+      progress.gold[1] = true;
+      progress.equip = 1;
+      start(0);
+      charge = 4;
+      draw("");
+      const preview = $("#ultimate span").textContent;
+      const base = life;
+      timing = async () => "early";
+      await act(4);
+      const dealt = base - life;
+      previousSkill = 2;
+      wings = 3;
+      progress.mastery[4] = 3;
+      return [preview, skillDamage(2), dealt, pulseBonus(), eclipseDamage(3)];
+    });
+    assert.deepEqual(upgraded, ["必中 222〜384".trim(), 180, 222, 54, 474]);
     assert.deepEqual(errors, []);
     console.log("Pulse cues and damage passed");
   } finally {

@@ -7,9 +7,15 @@ const path = require("node:path");
   try {
     const p = await b.newPage({ viewport: { width: 1100, height: 720 } });
     const errors = [];
+    p.setDefaultNavigationTimeout(90000);
     p.on("pageerror", (e) => errors.push(e));
-    await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href);
+    await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
     await p.evaluate(() => {
+      rollCritical = () => false;
+      rollGuard = () => false;
+      rollDrain = () => false;
+      rollRhythm = () => null;
+      rollFierce = () => false;
       rollRare = () => false;
     });
     await p.click("#begin");
@@ -87,10 +93,33 @@ const path = require("node:path");
     });
     assert.deepEqual(outcome, [
       [8, 15],
-      [135, 0, 0, true, true],
-      [101, 42, true],
+      [180, 0, 0, true, true],
+      [146, 42, true],
       false,
     ]);
+    await p.reload();
+    await p.click("#begin");
+    await p.evaluate(() => {
+      rollCritical = rollGuard = rollRare = () => false;
+      start(0);
+      mp = 3;
+      stagger = 68;
+      draw("");
+    });
+    await p.keyboard.press("3");
+    for (const label of ["一ノ太刀", "二ノ太刀"]) {
+      await p.waitForFunction((label) => {
+        if (!input || !$("#hint").textContent.includes(label) ||
+            !ring.classList.contains("ready")) return false;
+        document.dispatchEvent(new KeyboardEvent("keydown", {code: "Space", bubbles: true}));
+        return true;
+      }, label);
+    }
+    await p.waitForFunction(() => !busy);
+    assert.deepEqual(
+      await p.evaluate(() => [stats.attempts, stats.strike, max[0] - life, stagger, mp]),
+      [2, 2, 100, 100, 0],
+    );
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.reload();
     await p.waitForSelector("#begin:enabled");

@@ -8,23 +8,47 @@ const path = require("node:path");
     const p = await b.newPage({
       viewport: { width: 390, height: 844 },
       hasTouch: true,
+      isMobile: true,
     });
     const errors = [];
     p.on("pageerror", (e) => {
       errors.push(e);
       console.error(e);
     });
-    await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href);
+    await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
     await p.evaluate(() => {
-      rollRare = () => true;
+      rollCritical = () => false;
+      rollGuard = () => false;
+      rollDrain = () => false;
+      rollRhythm = () => null;
+      rollFierce = () => false;
+      rollRare = () => variants[0];
     });
+    const checkDoubleTap = async (selector) => {
+      const target = p.locator(selector);
+      await target.waitFor();
+      assert.equal(
+        await target.evaluate((el) => getComputedStyle(el).touchAction),
+        "manipulation",
+      );
+      const scale = await p.evaluate(() => visualViewport.scale);
+      await target.tap();
+      await target.tap();
+      await p.waitForTimeout(400);
+      assert.equal(await p.evaluate(() => visualViewport.scale), scale);
+    };
+    await checkDoubleTap(".wordmark");
     await p.tap("#begin");
+    await checkDoubleTap("#world");
+    await p.tap("#guideButton");
+    await checkDoubleTap("#guideTitle");
+    await p.tap("#resume");
     await p.waitForFunction(() =>
-      ["steel", "kick", "punch"].every(key => impacts[key]?.duration > 0.4)
+      ["steel", "kick", "punch"].every((key) => impacts[key]?.duration > 0.4),
     );
-    assert.deepEqual(await p.evaluate(() => [rare, life, damage]), [
+    assert.deepEqual(await p.evaluate(() => [!!rare, life, damage]), [
       true,
-      162,
+      216,
       15,
     ]);
     await p.evaluate(() => {
@@ -37,14 +61,13 @@ const path = require("node:path");
     await p.tap("#wing");
     await p.tap("#rush");
     await p.tap("#flurry");
-    for (let i = 0; i < 7; i++) await p.keyboard.press("Space");
+    await p.tap("#flurry");
+    for (let i = 0; i < 6; i++) await p.keyboard.press("Space");
     await p.waitForFunction(() => !busy);
-    assert.deepEqual(await p.evaluate(() => [wings, life, stagger, rushed]), [
-      3,
-      130,
-      100,
-      true,
-    ]);
+    assert.deepEqual(
+      await p.evaluate(() => [wings, life, stagger, rushed, mp, charge]),
+      [3, 166, 100, true, 3, 1],
+    );
     await p.evaluate(() => {
       t = 0;
       rushed = false;
@@ -63,7 +86,7 @@ const path = require("node:path");
     await p.waitForFunction(() => !busy);
     assert.deepEqual(
       await p.evaluate(() => [life, wings, stagger]),
-      [79, 2, 100],
+      [112, 2, 100],
     );
     await p.evaluate(() => {
       life = 3;
