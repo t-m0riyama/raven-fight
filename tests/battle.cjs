@@ -104,7 +104,7 @@ async function play(page) {
   await page.evaluate(() => {
     window.initialTrack = tracks.battle.source;
   });
-  await command(3, "Space");
+  await command(3, "Space", "Space");
   await result.waitFor();
   assert.equal(await page.evaluate(() => tracks.battle.target), 0.16);
   assert.equal(await page.locator("#choices button").count(), 3);
@@ -212,7 +212,7 @@ async function play(page) {
     life = 219;
     draw("");
   });
-  await command(3, "Space", "KeyE", "KeyE");
+  await command(3, "Space", "Space", "KeyE", "KeyE");
   await page.waitForSelector(".finishing");
   await result.waitFor();
   assert.deepEqual(await page.evaluate(() => [awakened, life, stats.parry]), [
