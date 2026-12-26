@@ -17,6 +17,12 @@ const path = require("node:path");
       rollRare = () => false;
       const emit = tone;
       window.cues = [];
+      window.verdicts = [];
+      const sound = pulseSound;
+      pulseSound = (result, index) => {
+        verdicts.push(result);
+        sound(result, index);
+      };
       tone = (...args) => {
         cues.push(args[0]);
         emit(...args);
@@ -29,6 +35,7 @@ const path = require("node:path");
         charge = 4;
         draw("");
         cues.length = 0;
+        verdicts.length = 0;
       });
       await p.keyboard.press("5");
       await p.evaluate((perfect) => {
@@ -52,9 +59,12 @@ const path = require("node:path");
         check();
       }, perfect);
       await p.waitForSelector("#response[data-judgment=summary]");
-      if (perfect) await p.waitForFunction(() => cues.includes(1760), null, {timeout: 950});
+      if (perfect)
+        await p.waitForFunction(() => cues.includes(1760), null, {
+          timeout: 950,
+        });
       const result = await p.evaluate(() => [
-        ...all("#pulseSteps span").map((el) => el.dataset.state),
+        ...verdicts,
         $("#hint").textContent,
         cues.includes(1760),
         cues.filter((n) => n === 205).length,
@@ -76,11 +86,7 @@ const path = require("node:path");
       );
       await p.waitForFunction(() => !busy);
       assert.deepEqual(
-        await p.evaluate(() => [
-          life,
-          response.hidden,
-          $("#pulseScore").hidden,
-        ]),
+        await p.evaluate(() => [life, response.hidden, !$("#pulseScore")]),
         [perfect ? 10 : 40, true, true],
       );
     }

@@ -15,7 +15,7 @@ def data_url(path: Path, mime: str) -> str:
 def build() -> None:
     characters = {
         normalize("NFC", path.stem): path
-        for path in (ROOT / "キャラクタ画像").glob("*.png")
+        for path in (ROOT / "charactor-images").glob("*.png")
     }
     images = {
         "HORIZONTAL": ASSETS / "sweepCut.png",

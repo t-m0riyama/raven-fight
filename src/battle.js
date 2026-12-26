@@ -338,26 +338,55 @@ async function awaken() {
     );
   await wait(1300);
 }
+// Camera layer is independent of input rings, hit shake and world positioning.
+function camera(frames, duration) {
+  if (reducedMotion.matches) return;
+  const lens = $("#lens");
+  lens.getAnimations().forEach((a) => a.cancel());
+  lens.animate(
+    frames.map(([offset, x, y, zoom, roll]) => ({
+      offset,
+      transform:
+        "translate(" +
+        x +
+        "%," +
+        y +
+        "%) scale(" +
+        zoom +
+        ") rotate(" +
+        roll +
+        "deg)",
+      easing: "cubic-bezier(.22,.66,.32,1)",
+    })),
+    duration,
+  );
+}
 async function finishingBlow() {
   main.classList.add("finishing");
   if (!reducedMotion.matches) {
     for (const a of field.getAnimations({ subtree: true })) {
       if (a.effect.getTiming().iterations === 1) a.updatePlaybackRate(0.25);
     }
-    field.animate(
+    const box = enemy.getBoundingClientRect();
+    const pan = Math.max(
+      -16,
+      Math.min(16, (0.5 - (box.left + box.width / 2) / innerWidth) * 43),
+    );
+    camera(
       [
-        { transform: "scale(1)" },
-        { transform: "scale(1.2)", offset: 0.3 },
-        { transform: "scale(1.08)" },
+        [0, 0, 0, 1, 0],
+        [0.14, pan, 2, 1.48, -3],
+        [0.62, pan * 0.82, -1, 1.36, 1.2],
+        [1, 0, 0, 1, 0],
       ],
-      { duration: 900, easing: "ease-out" },
+      1300,
     );
   }
   impactSound("finish", true);
   tone(135, 22, 0.94, 0.32, "triangle");
   noise(3100, 170, 0.75, 0.3);
   $("#finish").textContent = w ? "FINAL BLOW" : "FINISH";
-  await wait(940);
+  await wait(reducedMotion.matches ? 940 : 1300);
   main.classList.remove("finishing");
   hero.classList.remove("striking");
 }
@@ -958,7 +987,13 @@ function impactSound(kind, heavy = false, short = false) {
   if (muted || !audio) return;
   const blunt = kind === "punch" || kind === "kick";
   const steel = !blunt && kind !== "shot" && kind !== "finish";
-  const buffer = impacts[blunt ? kind : "steel"];
+  // Reserve sustained steel resonance for clashes and armor breaks.
+  const slash = steel && kind !== "parry" && kind !== "break";
+  const buffer = impacts[blunt ? kind : slash ? "punch" : "steel"];
+  if (slash) {
+    noise(4700, 340, short ? 0.115 : 0.235, short ? 0.46 : 0.78, true);
+    noise(1250, 155, 0.19, short ? 0.28 : 0.49, true);
+  }
   if (buffer && (blunt || steel)) {
     const source = audio.createBufferSource(),
       gain = audio.createGain();
@@ -992,7 +1027,7 @@ function impactSound(kind, heavy = false, short = false) {
     }
   }
   if (!short) {
-    if (!steel || heavy)
+    if (!steel || heavy || slash)
       tone(
         blunt ? 91 : 110,
         42,
@@ -1125,12 +1160,13 @@ function motionPicker() {
     last;
   return () => {
     if (!bag.length) {
-      bag = ["thrust", "rise", "dive"];
+      bag = ["thrust", "rise", "dive", "sweepCut", "cleave", "feint"];
       for (let i = bag.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [bag[i], bag[j]] = [bag[j], bag[i]];
       }
-      if (bag[2] === last) [bag[0], bag[2]] = [bag[2], bag[0]];
+      const end = bag.length - 1;
+      if (bag[end] === last) [bag[0], bag[end]] = [bag[end], bag[0]];
     }
     return (last = bag.pop());
   };
@@ -1177,6 +1213,7 @@ const playerMotion = ravenPicker(),
   foeMotion = motionPicker();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const swings = {
+  feint: { delay: 195, angle: -22 },
   sweepCut: {
     delay: 302,
     angle: 6,
@@ -1378,6 +1415,18 @@ function evade() {
 function enemyWindup(kind, duration) {
   enemy.dataset.motion = kind;
   const poses = {
+    sweepCut: [
+      "translate(12%,7%) rotate(14deg)",
+      "translate(-20%,3%) rotate(-9deg)",
+    ],
+    cleave: [
+      "translate(6%,-17%) rotate(15deg)",
+      "translate(-11%,9%) rotate(-15deg)",
+    ],
+    feint: [
+      "translate(14%,2%) rotate(7deg)",
+      "translate(-22%,-2%) rotate(-5deg)",
+    ],
     thrust: ["translateX(12%) rotate(6deg)", "translateX(-15%)"],
     rise: [
       "translate(5%,10%) rotate(10deg)",
@@ -1389,11 +1438,23 @@ function enemyWindup(kind, duration) {
     ],
   };
   const [prep, impact] = poses[kind];
+  const shift = {
+    sweepCut: w
+      ? "translate(-3%,9%) rotate(-6deg)"
+      : "translate(7%,-6%) rotate(-5deg)",
+    cleave: w
+      ? "translate(3%,8%) scaleY(.93)"
+      : "translate(9%,6%) rotate(4deg)",
+    feint: w
+      ? "translate(-9%,3%) rotate(-7deg)"
+      : "translate(-14%,-2%) rotate(-4deg)",
+  }[kind];
   return enemy.animate(
     reducedMotion.matches
       ? [{ opacity: 1 }, { opacity: 1 }]
       : [
           { transform: "none", easing: ease },
+          ...(shift ? [{ transform: shift, offset: 0.42, easing: ease }] : []),
           { transform: prep, offset: 0.76, easing: "ease-in" },
           { transform: impact },
         ],
@@ -1404,6 +1465,7 @@ function impactCamera(kind, isHero, special) {
   if (reducedMotion.matches) return;
   const roll =
     {
+      feint: 1.1,
       sweepCut: -1.6,
       cleave: 2.4,
       thrust: 0,
@@ -1433,6 +1495,7 @@ function bladeTrail(target, kind, color) {
   arc.setAttribute("viewBox", "0 0 400 300");
   arc.classList.add("trail");
   const curves = {
+    feint: "M395 18 Q195 158 8 194 Q204 181 395 18",
     sweepCut: "M0 125 C90 184 290 196 400 100 C335 208 93 221 0 125",
     cleave: "M20 0 Q130 182 395 296 Q126 219 20 0",
     thrust: "M5 180 Q170 130 398 110 Q190 155 5 180",
@@ -1475,7 +1538,7 @@ async function hit(a, b, n, special = false, motion) {
     );
   if (a === hero) await wait(move.delay);
   if (cut) {
-    noise(7100, 640, 0.33, 0.72, true);
+    noise(5200, 640, 0.22, 0.31, true);
     noise(1420, 130, 0.38, 0.6, true);
   }
   impactSound(kind, special || n >= (a === hero ? life : hp));
@@ -1847,23 +1910,18 @@ async function eclipse() {
       { duration: 500 + Math.random() * 400, delay: k * 14 },
     ).onfinish = () => feather.remove();
   }
+  camera(
+    [
+      [0, 0, 0, 1, 0],
+      [0.4, 10, 2, 1.29, -2],
+      [1, 0, 0, 1, 0],
+    ],
+    1300,
+  );
   await wait(320);
-  const score = $("#pulseScore"),
-    steps = all("#pulseSteps span"),
-    total = $("#pulseTotal");
   const name = wings ? "終ノ月蝕" : "月蝕";
   let success = 0;
-  steps.forEach((step, i) => {
-    step.textContent = i + 1 + "段　－";
-    step.dataset.state = "waiting";
-  });
-  score.hidden = false;
   for (const [i, time] of [1200, 1020, 860].entries()) {
-    const step = steps[i];
-    step.dataset.state = "current";
-    step.textContent = i + 1 + "段　◆";
-    total.textContent =
-      name + "　成功 " + success + "/3　威力 ＋" + success * 15;
     draw("「今！」でSpace または月蝕をタップ");
     const result = await timing(true, time, null, false, "pulse");
     const ok = result === "pulse";
@@ -1873,10 +1931,15 @@ async function eclipse() {
       bladeTrail(enemy, ["rise", "dive", "sweepCut"][i], "#a7ccff");
     }
     pulseSound(result, i);
-    step.dataset.state = result;
-    step.textContent = i + 1 + "段 " + (ok ? "✓" : "×") + label;
-    total.textContent =
-      name + "　成功 " + success + "/3　威力 ＋" + success * 15;
+    if (ok)
+      camera(
+        [
+          [0, 0, 0, 1, 0],
+          [0.3, -4, 1, 1.14, i % 2 ? -1.7 : 1.7],
+          [1, 0, 0, 1, 0],
+        ],
+        450,
+      );
     response.hidden = false;
     response.dataset.judgment = ok ? "good" : "miss";
     ring.textContent = label;
@@ -1891,14 +1954,26 @@ async function eclipse() {
   const amount = (wings ? 125 : 80) + 15 * success + bonus(4) + chainPower(4);
   if (success === 3) pulseComplete();
   response.dataset.judgment = "summary";
-  ring.textContent = success === 3 ? "全段成功！" : success + " / 3 成功";
+  ring.textContent = success === 3 ? "全段成功！" : "威力 ＋" + success * 15;
   $("#hint").textContent =
     (success === 3 ? "皆既月蝕" : name) + "　総ダメージ " + amplified(amount);
   await wait(1000);
   response.hidden = true;
-  score.hidden = true;
+
   delete response.dataset.judgment;
-  await strike(amount, 25, true, false, wings ? "dive" : undefined);
+  const finalMotion = wings ? "dive" : "cleave";
+  const contact = swings[finalMotion].delay / 1100;
+  camera(
+    [
+      [0, 0, 0, 1, 0],
+      [contact * 0.6, 9, 1, 1.25, -2],
+      [contact, -9, 2, 1.34, 2],
+      [0.71, -5, 1, 1.19, -1],
+      [1, 0, 0, 1, 0],
+    ],
+    1100,
+  );
+  await strike(amount, 25, true, false, finalMotion);
   main.classList.remove("eclipse");
 }
 async function act(i) {
@@ -2111,6 +2186,34 @@ buttons.forEach((b, i) => {
 function createWeather() {
   if (reducedMotion.matches) return;
   const sky = $("#sky");
+  // Rain passes behind the fighters in two depth planes.
+  for (let i = 0; i < 2; i++) {
+    const layer = document.createElement("div");
+    layer.className = "rain " + (i ? "near" : "far");
+    const sheet = document.createElement("canvas");
+    sheet.width = 320;
+    sheet.height = 420;
+    const ink = sheet.getContext("2d");
+    for (let j = 0; j < (i ? 24 : 46); j++) {
+      const x = Math.random() * 320,
+        y = Math.random() * 380,
+        h = (i ? 15 : 6) + Math.random() * 13;
+      const streak = ink.createLinearGradient(x, y, x - h * 0.32, y + h);
+      streak.addColorStop(0, "rgba(166,214,237,0)");
+      streak.addColorStop(
+        1,
+        "rgba(194,228,250," + (0.25 + Math.random() * 0.5) + ")",
+      );
+      ink.strokeStyle = streak;
+      ink.lineWidth = i ? 1.35 : 0.85;
+      ink.beginPath();
+      ink.moveTo(x, y);
+      ink.lineTo(x - h * 0.32, y + h);
+      ink.stroke();
+    }
+    layer.style.backgroundImage = "url(" + sheet.toDataURL() + ")";
+    sky.append(layer);
+  }
   const tile = document.createElement("canvas");
   tile.width = 512;
   tile.height = 128;

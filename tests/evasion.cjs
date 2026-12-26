@@ -14,6 +14,33 @@ const path = require("node:path");
     });
     await p.click("#begin");
     await p.waitForFunction(() => !!impacts.steel);
+    assert.equal(await p.locator(".rain").count(), 2);
+    assert.equal(
+      await p
+        .locator("#nameplate")
+        .evaluate((el) => getComputedStyle(el).userSelect),
+      "none",
+    );
+    await p.waitForFunction(() => !!impacts.punch);
+    const sounds = await p.evaluate(() => {
+      const played = [];
+      const create = audio.createBufferSource;
+      audio.createBufferSource = function () {
+        const node = create.call(audio);
+        const start = node.start;
+        node.start = function (...args) {
+          if (node.buffer === impacts.punch || node.buffer === impacts.steel)
+            played.push(node.buffer === impacts.steel ? "steel" : "body");
+          start.apply(node, args);
+        };
+        return node;
+      };
+      for (const type of ["cleave", "sweepCut", "slash", "parry"])
+        impactSound(type);
+      audio.createBufferSource = create;
+      return played;
+    });
+    assert.deepEqual(sounds, ["body", "body", "body", "steel"]);
     const outcome = await p.evaluate(async () => {
       const hits = [],
         air = [];
@@ -68,6 +95,7 @@ const path = require("node:path");
     await p.reload();
     await p.waitForSelector("#begin:enabled");
     assert.equal(await p.locator(".weather").count(), 0);
+    assert.equal(await p.locator(".rain").count(), 0);
     assert.deepEqual(errors, []);
     console.log("Evasion, audio, moving mist and reduced motion passed");
   } finally {

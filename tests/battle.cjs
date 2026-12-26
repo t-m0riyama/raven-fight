@@ -45,10 +45,13 @@ async function play(page) {
     Array.from({ length: 60 }, motionPicker()),
   );
   for (let i = 0; i < motions.length; i++) {
-    if (i % 3 === 0)
-      assert.deepEqual(motions.slice(i, i + 3).sort(), [
+    if (i % 6 === 0)
+      assert.deepEqual(motions.slice(i, i + 6).sort(), [
+        "cleave",
         "dive",
+        "feint",
         "rise",
+        "sweepCut",
         "thrust",
       ]);
     if (i) assert.notEqual(motions[i], motions[i - 1]);
