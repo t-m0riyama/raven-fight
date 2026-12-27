@@ -4300,3 +4300,15 @@ main #enemy > canvas.shockArcs {
   22%, 84% { translate: 0 0; opacity: 1; }
   to { translate: 65% 0; opacity: 0; }
 }
+
+.ringBurst {
+  position: absolute;
+  inset: 40% 0 auto;
+  z-index: 6;
+  pointer-events: none;
+  color: #ffe1a0;
+  font: bold clamp(18px, 4vw, 36px) serif;
+  text-shadow: 0 2px 4px black, 0 0 12px #813812;
+}
+#collection b, #choices b { flex-shrink: 0; }
+#collection em span, #choices em span { white-space: nowrap; }
