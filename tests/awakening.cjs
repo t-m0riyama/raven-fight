@@ -44,12 +44,23 @@ const { pathToFileURL } = require("node:url");
     await p.waitForTimeout(850);
     if (process.env.PREVIEW) await p.screenshot({path:"/tmp/bolt.jpg"});
     assert.deepEqual(await p.evaluate(async () => {
+      const sounds = [];
+      const play = discharge, impact = impactSound;
+      discharge = kind => { sounds.push(kind); play(kind); };
+      impactSound = kind => sounds.push(kind);
+      judgmentHit(0);
+      judgmentHit(3);
       life = max[w] = 500;
       stagger = 100;
       const expected = enemyDamage(Math.ceil(skillDamage(1) / 2), false, true);
       await thunderStrike();
-      return [500 - life === expected, stagger, wings];
-    }), [true, 100, 1]);
+      wings = 0;
+      judgmentHit(0);
+      wings = 1;
+      discharge = play;
+      impactSound = impact;
+      return [500 - life === expected, stagger, sounds];
+    }), [true, 100, ["hit", "final", "hit", "punch"]]);
     await p.waitForTimeout(800);
     assert.deepEqual(await p.evaluate(async () => {
       const outcomes = [];

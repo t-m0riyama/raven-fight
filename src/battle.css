@@ -786,7 +786,8 @@ main[data-view] :is(#ultimate, #pierce) {
   background: radial-gradient(circle at 70% 40%, #422746bb, #020414);
   clip-path: polygon(0 29%, 100% 10%, 100% 71%, 0 90%);
 }
-#cut img {
+#cut :is(img, .cutinBolt) {
+  height: auto;
   position: absolute;
   width: 70%;
   left: -5%;
@@ -831,7 +832,7 @@ main.eclipse #hero.striking[data-motion="thrust"] .thrust {
     margin-top: 5px;
     letter-spacing: 0;
   }
-  #cut img {
+  #cut :is(img, .cutinBolt) {
     width: 118%;
     left: -30%;
     top: 24%;
@@ -4052,7 +4053,7 @@ main.sure #enemy {
 }
 .azure { --glow: #227adb; }
 .emerald { --glow: #139975; }
-#cut.duet img {
+#cut.duet :is(img, .cutinBolt) {
   animation: none;
   width: 68%;
   height: 146%;
@@ -4062,7 +4063,7 @@ main.sure #enemy {
   top: 7%;
   --entry: -35%;
 }
-#cut.duet .portrait:nth-child(2) img {
+#cut.duet .portrait:nth-child(2) :is(img, .cutinBolt) {
   left: 39%;
   top: 17%;
   scale: -1 1;
@@ -4090,7 +4091,7 @@ section > .partner {
   filter: drop-shadow(0 0 9px currentColor);
 }
 @media (prefers-reduced-motion: no-preference) {
-  #cut.duet img { animation: twinEntry 1.5s ease-out both; }
+  #cut.duet :is(img, .cutinBolt) { animation: twinEntry 1.5s ease-out both; }
 }
 @keyframes twinEntry {
   from { translate: var(--entry) 0; }
@@ -4105,13 +4106,13 @@ section > .partner {
   #cut.duet .portrait:nth-child(2) {
     clip-path: polygon(0 61.3%, 100% 39.3%, 100% 100%, 0 100%);
   }
-  #cut.duet .portrait img {
+  #cut.duet .portrait :is(img, .cutinBolt) {
     width: 112%;
     height: 80%;
     top: 12%;
     left: -8%;
   }
-  #cut.duet .portrait:nth-child(2) img {
+  #cut.duet .portrait:nth-child(2) :is(img, .cutinBolt) {
     top: 53%;
     left: -4%;
   }
@@ -4165,52 +4166,48 @@ main.wings:not(.wolfPlayer) #hero.striking[data-motion="sweepCut"] .sweepCut {
 main.wings.wolfPlayer #hero .bolt {
   pointer-events: none;
   transition: none;
-  filter: drop-shadow(0 0 4px #66cdff);
+  filter: none;
 }
 main.wings.wolfPlayer #hero .bolt.guard {
   opacity: 1;
 }
-@media (prefers-reduced-motion: no-preference) {
-  main.wings.wolfPlayer #hero .bolt {
-    animation: flickerBlade 870ms steps(2) infinite;
-  }
-  main.wings.wolfPlayer #hero.striking .bolt {
-    animation-duration: 230ms;
-  }
-}
-@keyframes flickerBlade {
-  0%, 48%, 66%, 100% { filter: brightness(.8) drop-shadow(0 0 2px #56bfff); }
-  12%, 57%, 90% { filter: brightness(1.7) drop-shadow(0 0 7px #82edff); }
+main #enemy > canvas.shockArcs {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+  animation: none;
+  mask-image: none;
+  filter: none;
 }
 
 /* Keep the raised blade inside the diagonal cut-in mask. */
-#cut:not(.duet) img.awakenedArt {
+#cut:not(.duet) :is(img, .cutinBolt).awakenedArt {
   top: 22%;
   width: 61%;
   left: 1%;
 }
-#cut.duet .portrait:first-child img.awakenedArt {
+#cut.duet .portrait:first-child :is(img, .cutinBolt).awakenedArt {
   top: 14%;
   width: 59%;
   left: -5%;
 }
-#cut .cutinBolt {
-  filter: drop-shadow(0 0 6px #77dcff);
-}
 @media (max-aspect-ratio: 1/1) {
-  #cut:not(.duet) img.awakenedArt {
+  #cut:not(.duet) :is(img, .cutinBolt).awakenedArt {
     width: 103%;
     left: -7%;
     top: 24%;
   }
-  #cut.duet .portrait:first-child img.awakenedArt {
+  #cut.duet .portrait:first-child :is(img, .cutinBolt).awakenedArt {
     width: 95%;
     left: 0;
     top: 13%;
   }
 }
 @media (aspect-ratio > 1/1) {
-  .wolfPlayer #cut:not(.duet) img.awakenedArt {
+  .wolfPlayer #cut:not(.duet) :is(img, .cutinBolt).awakenedArt {
     width: 46%;
     left: -4%;
     top: 25%;

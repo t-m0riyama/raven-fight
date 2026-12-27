@@ -20,7 +20,7 @@ const { pathToFileURL } = require("node:url");
         }, wolf);
         for (const twin of [false, true]) {
           for (const active of [false, true]) {
-            const result = await p.evaluate(({active,twin,wolf}) => {
+            const result = await p.evaluate(async ({active,twin,wolf}) => {
               wings = active ? 2 : 0;
               charge = 4;
               setHeat(twin ? 100 : 0);
@@ -28,6 +28,10 @@ const { pathToFileURL } = require("node:url");
               const cut = showCutin(twin, ultimateName());
               for (const a of cut.getAnimations({subtree:true})) a.finish();
               const art = cut.querySelector(".portraitArt");
+              await art.decode();
+              const bolt = cut.querySelector(".cutinBolt");
+              if (bolt && (bolt.offsetHeight !== art.offsetHeight || bolt.offsetWidth !== art.offsetWidth))
+                throw new Error("Lightning overlay must match the blade portrait");
               return [cut.classList.contains("duet"),
                 art.src === sprites[wolf ? 17 : active ? 23 : 3].src,
                 cut.querySelectorAll(".cutinBolt").length,
