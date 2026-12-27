@@ -36,8 +36,20 @@ const { pathToFileURL } = require("node:url");
     await load({ rank: 20, spent: [30, 20, 5, 0] });
     assert.deepEqual(await state(), [[30, 20, 5, 0], 2, 510]);
 
+    assert.equal(await p.innerText("#allocated"), "使用済み 55 pt");
+    assert.deepEqual(await p.locator(".allocation").allTextContents(),
+      ["30 pt", "20 pt", "5 pt", "0 pt"]);
+    assert.deepEqual(await p.locator(".gain").allTextContents(),
+      ["累計 +360", "累計 +40", "累計 +25", "累計 +0"]);
+    if (process.env.PREVIEW) await p.screenshot({path: "/tmp/upgrade-status.png"});
+    await p.tap(plus(1));
+    assert.equal(await p.innerText("#allocated"), "変更後 56 pt");
+    assert.equal(await p.innerText(".changed output"), "510 → 522");
+    assert.equal(await p.innerText(".changed .gain"), "累計 +372");
+
     // Cancelling keeps the old allocation.
     await p.tap("#reset");
+    assert.equal(await p.innerText("#allocated"), "変更後 0 pt");
     assert.match(await p.innerText("#available"), /残り 57 pt/);
     assert(await p.isDisabled("#reset"));
     if (process.env.SCREENSHOT) await p.screenshot({ path: process.env.SCREENSHOT });
@@ -74,6 +86,7 @@ const { pathToFileURL } = require("node:url");
     await p.tap("#training");
     for (const [width, height] of [[320, 568], [568, 320], [844, 390]]) {
       await p.setViewportSize({ width, height });
+      assert(await p.locator("#level").evaluate(el => el.scrollWidth <= el.clientWidth));
       for (const id of ["#reset", "#confirm", "#cancel"]) {
         await p.locator(id).scrollIntoViewIfNeeded();
         const box = await p.locator(id).boundingBox();

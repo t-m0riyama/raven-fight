@@ -1476,16 +1476,22 @@ function train() {
   training.showModal();
 }
 function renderDraft() {
-  $("#available").textContent = "残り " + points(draft) + " pt";
-  $("#confirm").disabled = draft.every((n, i) => n === progress.spent[i]);
+  const editing = draft.some((n, i) => n !== progress.spent[i]);
+  const allocated = draft.reduce((sum, n) => sum + n, 0);
+  $("#allocated").textContent = (editing ? "変更後 " : "使用済み ") + allocated + " pt";
+  $("#remaining").textContent = "残り " + points(draft) + " pt";
+  $("#confirm").disabled = !editing;
   $("#reset").disabled = !resetUnlocked() || draft.every((n) => !n);
   $("#reset").textContent = resetUnlocked()
     ? "強化をリセット"
     : "強化をリセット（ランク20で解放）";
   all("#attributes .attribute").forEach((row, i) => {
-    row.querySelector("output").textContent =
-      value(i) +
-      (draft[i] !== progress.spent[i] ? " → " + value(i, draft) : "");
+    const changed = draft[i] !== progress.spent[i];
+    const next = value(i, draft);
+    row.classList.toggle("changed", changed);
+    row.querySelector("output").textContent = changed ? value(i) + " → " + next : next;
+    row.querySelector(".allocation").textContent = draft[i] + " pt";
+    row.querySelector(".gain").textContent = "累計 +" + (next - attributes[i][1]);
     row.firstElementChild.disabled = draft[i] === floor[i];
     row.lastElementChild.disabled = points(draft) === 0;
   });
@@ -1498,9 +1504,9 @@ attributes.forEach(([name, base, step], i) => {
     name +
     'を戻す">−</button><span>' +
     name +
-    "　+" +
-    step +
-    '</span><output></output><button aria-label="' +
+    '</span><output></output>' +
+    '<div class="breakdown"><b class="allocation"></b><b class="gain"></b>' +
+    '<span>1 ptで +' + step + '</span></div><button aria-label="' +
     name +
     'を上げる">＋</button>';
   row.firstElementChild.onclick = () => {
@@ -4647,7 +4653,7 @@ function showTitle() {
     [2, $("#skillName").textContent],
   ]) {
     const row = all("#attributes .attribute")[i];
-    row.querySelector("span").textContent = name + "　+" + attributes[i][2];
+    row.querySelector("span").textContent = name;
     row.firstElementChild.setAttribute("aria-label", name + "を戻す");
     row.lastElementChild.setAttribute("aria-label", name + "を上げる");
     relics[i - 1][2] = name;
