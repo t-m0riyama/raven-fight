@@ -93,8 +93,8 @@ const trophies = [
   [
     "silent",
     "火山の沈黙",
-    "ガルドが攻撃する前に倒す",
-    () => gald() && !stats.attacked,
+    "ガルドの大地震動をブレイクか完全防御で封じて勝利、または発動前に撃破",
+    () => gald() && !stats.quakeHit,
   ],
   [
     "hunter",
@@ -1843,6 +1843,7 @@ function start(stage) {
     taken: 0,
     breaks: 0,
     ravenBreaks: 0,
+    quakeHit: false,
     stops: 0,
   };
   if (wolfPlayer()) {
@@ -3653,7 +3654,6 @@ async function enemyTurn(guarding, counter = false) {
   main.dataset.view = "defend";
   let chain = 0;
   const count = counter ? 1 : hits;
-  stats.attacked = true;
 
   if (count === 0) {
     announce("防御に専念");
@@ -3827,6 +3827,7 @@ async function enemyTurn(guarding, counter = false) {
       else if (result === "wrong")
         announce(parryOnly() ? "回避不可！" : "パリィ不可！");
       else announce(guarding ? "GUARD" : "被弾");
+      if (gald() && unavoidable) stats.quakeHit = true;
       const raw = counter
         ? Math.min(Math.ceil(value(0) * 0.2), Math.ceil(damage * 0.4))
         : Math.floor(damage / count) + (j < damage % count ? 1 : 0);
