@@ -49,7 +49,8 @@ A turn flows through these functions:
 - `act(i)` uses the button index, which differs from the key: 0 attack, 1 guard, 2 Black Feather, 3 potion, 4 ultimate, 5 low skill (key 6). Chains and break power use the same index.
 - The player is Raven or Wolf (`wolfPlayer()`), and the other one is the duel opponent. Check skill, sprite and label changes for both.
 - `sprites` is indexed by position in the `Promise.all` list at the end of the file. Append new poses after the existing ones and before `downPoses`.
-- `pose()` does not decode images. `warm()` paints the player's and the enemy's poses almost invisibly at the title and at `start()`, so their first use does not stall. Add new poses to `heroPoses()` or `foePoses()`.
+- `pose()` does not decode images. `warm()` decodes the player's and the enemy's poses one at a time at the title and at `start()`, so their first use does not stall. Add new poses to `heroPoses()` or `foePoses()`.
+- Check rendering changes in iOS Safari (the Simulator works), not only Chrome. Painting hidden images drops Safari to about 10 fps, full-size filtered afterimages halve its frame rate during attacks, and without `decoding = "sync"` a fighter can stay blank after an encounter starts.
 - Progress is stored in `localStorage` under `raven.moonbridge.v1`. Validation and defaults near the top keep old saves loading; new fields need a default there.
 - Animations must respect `reducedMotion`.
 
