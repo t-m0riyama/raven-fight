@@ -9,8 +9,8 @@ const os = require("node:os");
 const path = require("node:path");
 
 // Averages, because one reading can dip by 20 fps on its own. On a quiet Mac, good
-// builds average 53-58 in both; the one that painted hidden images idled at 10-32.
-const MIN_FPS = { idle: 40, attack: 30 };
+// builds average 55-58. Attacks averaged 40 with full-size filtered afterimages.
+const MIN_FPS = { idle: 50, attack: 50 };
 const ATTEMPTS = 3;
 
 const page = path.resolve(process.argv[2] || path.join(__dirname, "../index.html"));
@@ -58,8 +58,14 @@ async function probe() {
       await measure("idle", stage, 2500);
       if (stage === "duel")
         for (const kind of ["thrust", "sweepCut", "cleave", "rise", "dive", "kick", "punch"]) {
+          main.dataset.view = "attack"; // act() sets this. Without it the pose stays hidden.
+          const measured = measure("attack", kind, 1100); // Afterimages come before the hit.
           attackPose(kind, true);
-          await measure("attack", kind, 1100);
+          await wait(swings[kind].delay);
+          if (!hero.querySelector("." + kind).getClientRects().length)
+            throw new Error("the " + kind + " pose is hidden, so its frame rate means nothing");
+          await measured;
+          delete main.dataset.view;
         }
     }
     await send(result);
@@ -85,10 +91,21 @@ function closeSafari(phone) {
   } catch {} // It was not running.
 }
 
+let recorder;
+async function stopRecording() {
+  if (!recorder || recorder.exitCode !== null || recorder.signalCode) return;
+  const closed = new Promise((resolve) => recorder.once("close", resolve));
+  recorder.kill("SIGINT"); // Any other signal leaves the video unreadable.
+  await Promise.race([closed, wait(10000)]);
+}
+// A recorder left running makes every later recording fail.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+  process.once(signal, () => stopRecording().then(() => process.exit(1)));
+
 // One recorded visit to the page. Returns the frame rate and image problems.
 async function visit(phone, url, answer, video) {
   closeSafari(phone); // A page left open from an earlier run slows this one down.
-  const recorder = spawn(
+  recorder = spawn(
     "xcrun",
     ["simctl", "io", phone.udid, "recordVideo", "--codec=h264", "--force", video],
     { stdio: "ignore" },
@@ -98,14 +115,12 @@ async function visit(phone, url, answer, video) {
     simctl("openurl", phone.udid, url);
     result = await Promise.race([answer, wait(90000).then(() => ({ error: "no result within 90 s" }))]);
   } finally {
-    if (recorder.exitCode === null) {
-      const closed = new Promise((resolve) => recorder.once("close", resolve));
-      recorder.kill("SIGINT");
-      await Promise.race([closed, wait(10000)]);
-    }
+    await stopRecording();
     closeSafari(phone);
-    console.log("video   " + video);
   }
+  if (!fs.existsSync(video) || !fs.statSync(video).size)
+    throw new Error("no video was saved. Is another recording of this Simulator still running?");
+  console.log("video   " + video);
   if (result.error) throw new Error(result.error);
   if (result.reduced) throw new Error("Reduce Motion is on in the Simulator. Turn it off to measure the effects.");
   const slow = [];
