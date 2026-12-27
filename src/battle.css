@@ -4084,3 +4084,37 @@ main.wings.wolfPlayer #hero .bolt.guard {
   0%, 48%, 66%, 100% { filter: brightness(.8) drop-shadow(0 0 2px #56bfff); }
   12%, 57%, 90% { filter: brightness(1.7) drop-shadow(0 0 7px #82edff); }
 }
+
+/* Keep the raised blade inside the diagonal cut-in mask. */
+#cut:not(.duet) img.awakenedArt {
+  top: 22%;
+  width: 61%;
+  left: 1%;
+}
+#cut.duet .portrait:first-child img.awakenedArt {
+  top: 14%;
+  width: 59%;
+  left: -5%;
+}
+#cut .cutinBolt {
+  filter: drop-shadow(0 0 6px #77dcff);
+}
+@media (max-aspect-ratio: 1/1) {
+  #cut:not(.duet) img.awakenedArt {
+    width: 103%;
+    left: -7%;
+    top: 24%;
+  }
+  #cut.duet .portrait:first-child img.awakenedArt {
+    width: 95%;
+    left: 0;
+    top: 13%;
+  }
+}
+@media (aspect-ratio > 1/1) {
+  .wolfPlayer #cut:not(.duet) img.awakenedArt {
+    width: 46%;
+    left: -4%;
+    top: 25%;
+  }
+}
