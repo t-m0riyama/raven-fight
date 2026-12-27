@@ -11,7 +11,7 @@ const { pathToFileURL } = require("node:url");
     await p.goto(pathToFileURL(require.resolve("../index.html")).href);
     await p.click("#begin");
     assert.deepEqual(await p.evaluate(() => {
-      rollThunder = rollRare = rollGuard = rollCritical = () => false;
+      rollThunder = rollSupport = rollRare = rollGuard = rollCritical = () => false;
       enemyTurn = async () => {};
       const eligible = fullRoute.map(stage => {
         start(stage);

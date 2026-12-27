@@ -16,7 +16,7 @@ const { pathToFileURL } = require("node:url");
     p.setDefaultTimeout(60000);
     await p.goto(pathToFileURL(require.resolve("../index.html")).href);
     await p.evaluate(() => {
-      rollRare = rollCritical = rollUnavoidable = rollGuard = () => false;
+      rollSupport = rollRare = rollCritical = rollUnavoidable = rollGuard = () => false;
     });
     await p.tap("#begin");
     const track = async (name) =>

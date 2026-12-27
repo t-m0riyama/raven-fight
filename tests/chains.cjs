@@ -67,7 +67,7 @@ const { pathToFileURL } = require("node:url");
 
     await p.tap("#begin");
     await p.evaluate(() => {
-      rollRare = rollCritical = rollGuard = rollDrain = rollFierce = () => false;
+      rollSupport = rollRare = rollCritical = rollGuard = rollDrain = rollFierce = () => false;
       rollUnavoidable = rollCounter = enemyEvades = rollFeint = () => false;
       rollRhythm = () => null;
       rollMix = rollElusive = () => null;
