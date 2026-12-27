@@ -197,4 +197,4 @@ HP下のゲージが100に達すると、その一撃のダメージが1.5倍に
 - アイン・ウォルフには全身を補った画像を使用しています。元の立ち絵は `charactor-images/` に残し、ゲーム内で白い背景を透過しています。追加のポーズ、戦場、音源は `assets/` にあります。
 - 画像は `assets/webp/` のWebPを埋め込みます。元のPNGを追加・変更したときは、先に `python3 tools/optimize_images.py` を実行してください（`cwebp` が必要）。変換を忘れるとビルドがエラーで止まります。
 - 変更後はこのフォルダで `python3 build.py` を実行すると、標準ライブラリだけで `index.html` を再生成できます。HTMLを直接編集した場合は再生成時に上書きされます。
-- 自動テストには Chrome と Node.js の `playwright-core` を使います。`node tests/battle.cjs` で通常戦を通しでプレイし、高難度では3連撃の直前から防御、敗北、通常戦への復帰を確認します。
+- 自動テストには Chrome と Node.js の `playwright-core` を使います。`node tests/run.cjs` でビルドと全テストを実行し、`node tests/run.cjs battle` のように名前を付けると選んで実行できます。`battle` は通常戦を通しでプレイし、高難度では3連撃の直前から防御、敗北、通常戦への復帰を確認します。

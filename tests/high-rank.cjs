@@ -1,13 +1,13 @@
-const { chromium } = require("playwright-core");
+const launch = require("./launch.cjs");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 (async () => {
-  const b = await chromium.launch({ channel: "chrome" });
+  const b = await launch();
   try {
     const p = await b.newPage({ viewport: { width: 390, height: 844 } });
     const errors = [];
     p.on("pageerror", (e) => errors.push(e));
-    await p.goto(pathToFileURL("index.html").href+"?route=classic", { timeout: 60000 });
+    await p.goto(pathToFileURL(require.resolve("../index.html")).href+"?route=classic", { timeout: 60000 });
     await p.evaluate(() => {
       rollRare =
         rollGuard =

@@ -1,4 +1,4 @@
-const { chromium } = require("playwright-core");
+const launch = require("./launch.cjs");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const path = require("node:path");
@@ -318,7 +318,7 @@ async function play(page) {
   console.log("Battle checks passed");
 }
 async function run() {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await launch();
   try {
     await play(
       await browser.newPage({

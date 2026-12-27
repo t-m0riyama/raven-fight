@@ -10,17 +10,13 @@ RAVEN FIGHT is a Japanese-language browser battle game shipped as one self-conta
 python3 build.py                     # src/ + assets/ -> index.html (standard library only)
 python3 tools/optimize_images.py     # after adding or changing a PNG, before build.py (needs cwebp)
 
-# Tests need Google Chrome and playwright-core, which is not vendored. Install it outside the repo:
-npm install --prefix /path/to/dir playwright-core
-export NODE_PATH=/path/to/dir/node_modules
-node tests/battle.cjs                                # one test
-ls tests/*.cjs | xargs -P 2 -I{} node {}             # all tests
+node tests/run.cjs                   # build, then all tests; add names to run only those
 ```
 
-- Run everything from the repository root. Some tests open `index.html` relative to the working directory.
-- Tests load the generated `index.html`, not `src/`. Always build first.
-- Input is judged in real time, and pages have load timeouts. On a busy machine a `page.goto` timeout says nothing about the game: rerun that test alone.
-- On Apple Silicon, Playwright may start Chrome under Rosetta, which makes page scripts over ten times slower. `DEBUG=pw:browser` then logs a line with `Rosetta`. Run `arch -arm64 /path/to/real/node tests/<name>.cjs` with the Node binary itself, not an asdf shim. Never judge frame rates under Rosetta.
+- Tests need Google Chrome and `playwright-core`, which is not vendored. `run.cjs` prints how to install it.
+- Tests load the generated `index.html`, not `src/`. Build first when you run a test file directly.
+- Input is judged in real time, and pages have load timeouts. On a busy machine a timeout says nothing about the game; `run.cjs` tries those tests again alone.
+- Start Chrome through `tests/launch.cjs`. On Apple Silicon it avoids Rosetta, which makes page scripts over ten times slower.
 - Some tests save screenshots when `SCREENSHOT=<path>` or `PREVIEW=1` is set.
 
 ## Build
