@@ -555,7 +555,27 @@ function rollRhythm() {
   return patterns[Math.floor(Math.random() * patterns.length)];
 }
 const comboActive = () => !!rhythm && !sweep() && !danger();
+const sureMoves = {
+  gald: ["大地震動", 20, 8, "cleave", "#ed9f48"],
+  wolf: ["魔角穿心", 35, 12, "thrust", "#83ffbf"],
+  raven: ["黒羽葬送", 35, 12, "sweepCut", "#9881cf"],
+  vesper: ["血の呪縛", 40, 14, "feint", "#da2544"],
+  boss: ["覇王の威圧", 55, 20, "rise", "#ffd455"],
+};
+let unavoidable = null;
+function rollUnavoidable() {
+  return Math.random() < (awakened ? 0.25 : night ? 0.2 : 0.15);
+}
 function forecast() {
+  const previous = unavoidable;
+  unavoidable = null;
+  if (gald() ? t === 1 :
+    t > 0 && !previous && !danger() && !sweep() && !swarm && rollUnavoidable()) {
+    unavoidable = sureMoves[duel() ? (wolfPlayer() ? "raven" : "wolf") : encounter];
+    guardedTurn = drainTurn = fierceTurn = false;
+    rhythm = null;
+    return;
+  }
   if (gald() || vampire()) {
     guardedTurn = drainTurn = false;
     rhythm = null;
@@ -614,7 +634,7 @@ const ultimateName = () =>
 const spirit = () => (wolfPlayer() ? "魔角" : "黒翼");
 
 const chainPower = (i) => linkFor(i)?.[1] || 0;
-const moveName = () =>
+const moveName = () => unavoidable ? unavoidable[0] :
   gald()
     ? ["岩拳", brokenPart(0) ? "岩拳" : "熔岩吐息", "地砕", "崩落"][t % 4]
     : vampire()
@@ -854,9 +874,12 @@ function updateCombatPanel() {
     : ["黒羽斬 ＋18", "攻撃でHP＋12", "月蝕 ＋25"][previousSkill];
   $("#chainHint").textContent = hint ? "連携　" + hint : "";
   drawRavenStagger();
-  buttons[1].querySelector("sub").textContent = ravenStagger
-    ? "体勢回復 " + Math.min(35, ravenStagger) + " ・ MP +2"
-    : "被害 80%減 ・ MP +2";
+  const perfect = unavoidable && !interrupted;
+  $("#guardName").textContent = perfect ? "完全防御" : "防御";
+  buttons[1].title = perfect ? "輪に合わせて完全防御・失敗時80%減・MP回復なし" : "被害80%減・反撃×1.5・体勢回復35・MP＋2";
+  buttons[1].querySelector("sub").textContent = perfect
+    ? "判定あり・MP±0"
+    : (ravenStagger ? "体勢+" + Math.min(35, ravenStagger) : "80%減") + " MP+2 反撃×1.5";
   $("#breakFill").style.width = stagger + "%";
   $("#breakLabel").textContent =
     stagger === 100
@@ -1546,7 +1569,10 @@ async function fire(i) {
   busy = false;
   draw(message + "　◆　行動を選択");
 }
-async function jumpCounter() {
+function counterPower(base, guarding) {
+  return guarding ? Math.round(base * 1.5) : base;
+}
+async function jumpCounter(guarding) {
   announce("跳躍反撃");
   tone(220, 850, 0.32);
   if (!reducedMotion.matches) {
@@ -1567,12 +1593,12 @@ async function jumpCounter() {
     );
   }
   await wait(260);
-  await strike(skillDamage(1), 32, false, true);
+  await strike(counterPower(skillDamage(1), guarding), 32, false, true);
   draw("薙ぎ払いを飛び越えて反撃！");
 }
 
 function hitCount() {
-  return plannedHits() - Number(enemyGuarding());
+  return unavoidable ? 1 : plannedHits() - Number(enemyGuarding());
 }
 function plannedHits() {
   if (gald()) return t % 4 === 3 ? 3 : 1;
@@ -1617,6 +1643,11 @@ function draw(msg) {
       (swarm ? hits * 10 : danger() ? 45 : [15, 19, 25, 18][t % 4]) +
       (night ? 14 : 0) +
       thirst * 3;
+  if (unavoidable) {
+    const [, base, extra] = unavoidable;
+    damage = base + (night ? extra : 0) + (awakened ? night ? 16 : 10 : 0)
+      + (vampire() ? thirst * 3 : 0);
+  }
   damage += (gald() ? 1 : 3) * (progress.rank - 1);
   if (sovereign) damage = Math.round(damage * 1.25);
   if (rare) damage = Math.round((damage * rare.power) / 100);
@@ -1697,6 +1728,8 @@ function draw(msg) {
       damage +
       (hits > 1 ? "（" + hits + "連）" : "") +
       "　終撃で回復";
+  main.classList.toggle("sure", !!unavoidable && !interrupted);
+  if (unavoidable) $("#intent").textContent = "◆ 必中 " + moveName() + " " + damage + "　完全防御可能";
   if (interrupted) $("#intent").textContent = "行動阻止";
   const pattern = $("#rhythm");
   pattern.hidden = !comboActive() || interrupted;
@@ -1781,6 +1814,7 @@ function start(stage) {
   w = round;
   updateMusic();
   t = 0;
+  unavoidable = null;
   forecast();
   busy = false;
   if (sovereign) max[w] = Math.ceil(max[w] * 1.4);
@@ -2932,7 +2966,9 @@ document.addEventListener("keydown", (e) => {
   }
   if (input) {
     const action = {
-      Space: response.classList.contains("pulse")
+      Space: response.classList.contains("guard")
+        ? "guard"
+        : response.classList.contains("pulse")
         ? "pulse"
         : response.classList.contains("sweep")
           ? "jump"
@@ -2959,10 +2995,11 @@ function timing(
   let previous = performance.now(),
     remaining = duration;
   const assist = $("#assist").checked ? 1.65 : 1;
-  const windowMs = mode === "pulse" ? 185 : 125;
+  const windowMs = mode === "guard" ? 175 : mode === "pulse" ? 185 : 125;
   response.hidden = false;
   response.classList.toggle("sweep", canJump);
   main.classList.toggle("sweeping", canJump);
+  response.classList.toggle("guard", mode === "guard");
   response.classList.toggle("pulse", mode === "pulse");
   response.classList.toggle("reversal", mode === "reversal");
   response.classList.toggle("dodgeOnly", mode === "dodge");
@@ -2988,6 +3025,7 @@ function timing(
     $("#hint").textContent = "回避・パリィ不可　◆　赤い輪で反転！";
   if (mode === "parry") $("#hint").textContent = "回避不可　◆　パリィ E のみ";
   if (mode === "dodge") $("#hint").textContent = "パリィ不可　◆　回避 Q のみ";
+  if (mode === "guard") $("#hint").textContent = "輪が重なったら完全防御！　失敗時も80%軽減";
   if (mode === "pulse") $("#hint").textContent = $("#log").textContent;
   return new Promise((resolve) => {
     let frame;
@@ -3020,6 +3058,7 @@ function timing(
         parry: 125,
         jump: 175,
         pulse: windowMs,
+        guard: 175,
         reversal: 125,
       }[action];
       finish(
@@ -3046,7 +3085,7 @@ function timing(
           ? "構え"
           : remaining >= -windowMs
             ? "今！"
-            : mode === "reversal"
+            : mode === "reversal" || mode === "guard"
               ? "遅い"
               : mode === "pulse"
                 ? wolfPlayer()
@@ -3064,7 +3103,7 @@ function timing(
         else tone(1080, 880, 0.16);
         ring.dataset.cue = "yes";
       }
-      if (remaining < (mode === "reversal" ? -125 : attack ? -185 : -300))
+      if (remaining < (mode === "reversal" || mode === "guard" ? -windowMs : attack ? -185 : -300))
         finish("late");
       else frame = requestAnimationFrame(tick);
     }
@@ -3429,7 +3468,8 @@ async function act(i) {
     hp = Math.min(value(0), hp + 50 + bonus(5));
     tone(230, 940, 0.68);
   } else {
-    mp = Math.min(5, mp + [1, 2, -3, 0, 0, -1][i]);
+    if (!(i === 1 && unavoidable && !interrupted))
+      mp = Math.min(5, mp + [1, 2, -3, 0, 0, -1][i]);
     if (i === 2) {
       await wait(490);
       if (!(await multiSlash()) && wolfPlayer()) nextLink = null;
@@ -3497,7 +3537,7 @@ async function act(i) {
   }
   draw($("#log").textContent);
   await wait(760);
-  if (wings) {
+  if (wings && i !== 1) {
     wings--;
     updateMusic();
     draw($("#log").textContent);
@@ -3521,6 +3561,7 @@ async function act(i) {
     !fierce() &&
     !enemyGuarding() &&
     !draining() &&
+    !unavoidable &&
     rollCounter()
   ) {
     await enemyTurn(false, true);
@@ -3545,7 +3586,7 @@ async function act(i) {
     (life <= max[w] * 0.6 || Math.random() < 0.25)
   )
     formSwarm();
-  if (!skipped) {
+  if (!skipped || unavoidable) {
     t++;
     forecast();
   }
@@ -3553,7 +3594,7 @@ async function act(i) {
   busy = false;
   const upcoming = hitCount();
   draw(
-    swarm
+    unavoidable ? "回避・パリィ不可！　防御（2）→ 輪に合わせて完全防御" : swarm
       ? "精密射撃で赤い瞳と金の首飾りを狙え！"
       : stagger === 100
         ? (skipped ? "敵の行動を阻止！　" : "") + "次の攻撃 ×1.5"
@@ -3571,6 +3612,42 @@ async function act(i) {
                   ? "薙ぎ払い！ 青い合図で跳躍反撃"
                   : "コマンドを選択してください",
   );
+}
+function sureImpact() {
+  if (reducedMotion.matches) return;
+  const color = unavoidable[4];
+  spark(hero, color, 50, gald() ? 90 : 45);
+  if (duel()) bladeTrail(hero, unavoidable[3], color);
+  if (gald() || w) {
+    impactCamera(unavoidable[3], false, true);
+    if (gald()) scatterMonster(10);
+  }
+  if (vampire() || w || (duel() && wolfPlayer())) {
+    const burst = document.createElement("div");
+    burst.className = "sureBurst";
+    burst.style.color = color;
+    if (vampire()) burst.style.background = "radial-gradient(#bd123688, transparent 70%)";
+    (w ? enemy : hero).append(burst);
+    burst.animate(
+      [{ transform: "scale(.4)" }, { transform: "scale(1.6)", opacity: 0 }],
+      580,
+    ).onfinish = () => burst.remove();
+  }
+}
+async function perfectGuard(oldHeat) {
+  const before = stagger, oldCharge = charge;
+  applyPressure(30);
+  charge = Math.min(4, charge + 1);
+  enemy.classList.add("blocked");
+  hero.classList.add("barrier");
+  if (!reducedMotion.matches) spark(hero, "#ffdf73");
+  impactSound("parry", true);
+  tone(150, 42, 0.32, 0.2, "triangle");
+  announce("完全防御");
+  draw("BREAK +" + (stagger - before) + "　HEAT +" + (heat - oldHeat) +
+    "　奥義 +" + (charge - oldCharge));
+  await wait(800);
+  hero.classList.remove("barrier");
 }
 async function enemyTurn(guarding, counter = false) {
   main.dataset.view = "defend";
@@ -3632,7 +3709,7 @@ async function enemyTurn(guarding, counter = false) {
             : 900
           : [1380, 1190, 1700][t % 3];
     const breaksBefore = stats.breaks;
-    const kind = gald()
+    const kind = unavoidable ? unavoidable[3] : gald()
       ? ["cleave", "thrust", "dive", "rise"][t % 4]
       : vampire()
         ? j % 2
@@ -3643,16 +3720,35 @@ async function enemyTurn(guarding, counter = false) {
       if (t % 4 === 1) spark(enemy, "#ff691c", 30, 42);
       else tone(92, 38, 0.5, 0.18, "triangle");
     }
-    const windup = enemyWindup(kind, duration, pattern?.[j]);
+    const oldHeat = heat;
+    const windup = enemyWindup(kind, unavoidable && !guarding ? 480 : duration, pattern?.[j]);
     windup.pause();
-    const result = await timing(
-      false,
-      duration,
-      windup,
-      sweep() && j === count - 1,
-      danger() ? "reversal" : parryOnly() ? "parry" : fierce() ? "dodge" : "",
-      !counter && j === 0 && !danger() && !sweep() && rollFeint(),
-    );
+    let result;
+    if (unavoidable) {
+      if (!reducedMotion.matches) spark(enemy, unavoidable[4]);
+      if (guarding) {
+        result = await timing(false, duration, windup, false, "guard");
+        // An early input ends the ring before the blow lands.
+        if (result === "early") {
+          windup.playbackRate = 4;
+          windup.play();
+          await windup.finished;
+        }
+      } else {
+        windup.play();
+        await windup.finished;
+      }
+      sureImpact();
+    } else {
+      result = await timing(
+        false,
+        duration,
+        windup,
+        sweep() && j === count - 1,
+        danger() ? "reversal" : parryOnly() ? "parry" : fierce() ? "dodge" : "",
+        !counter && j === 0 && !danger() && !sweep() && rollFeint(),
+      );
+    }
     response.classList.remove("drainHit");
     enemy.classList.add("swing");
     setTimeout(() => enemy.classList.remove("swing", "blocked"), 460);
@@ -3663,6 +3759,7 @@ async function enemyTurn(guarding, counter = false) {
         duration: 410,
         easing: ease,
       });
+    if (result === "guard") return perfectGuard(oldHeat);
     if (
       ["dodge", "jump", "parry", "perfectDodge", "reversal"].includes(result)
     ) {
@@ -3676,7 +3773,7 @@ async function enemyTurn(guarding, counter = false) {
       spark(hero, "#ff4368");
       mp = Math.min(5, mp + 2);
       charge = Math.min(4, charge + 1);
-      await strike(skillDamage(3) * 4, 45, true, true);
+      await strike(counterPower(skillDamage(3) * 4, guarding), 45, true, true);
       draw("反転成功！　反撃 ×4　MP +2");
     } else if (result === "parry") {
       chain++;
@@ -3695,7 +3792,7 @@ async function enemyTurn(guarding, counter = false) {
         tone(230, 1250, 0.49, 0.19);
         main.classList.add("riposte");
       }
-      await strike(skillDamage(3) * (perfect ? 3 : 1), 28, perfect, true);
+      await strike(counterPower(skillDamage(3) * (perfect ? 3 : 1), guarding), 28, perfect, true);
       main.classList.remove("riposte");
       draw(
         perfect
@@ -3703,7 +3800,7 @@ async function enemyTurn(guarding, counter = false) {
           : "受け流して反撃！　MP +1",
       );
     } else if (result === "jump") {
-      await jumpCounter();
+      await jumpCounter(guarding);
     } else if (result === "dodge" || result === "perfectDodge") {
       chain = 0;
       const exact = result === "perfectDodge";

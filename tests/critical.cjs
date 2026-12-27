@@ -14,7 +14,7 @@ const path = require("node:path");
     await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
     await p.evaluate(() => {
       rollRare = () => false;
-      rollGuard = () => false;
+      rollUnavoidable = rollGuard = () => false;
       rollDrain = () => false;
       rollRhythm = () => null;
       rollFierce = () => true;
@@ -23,7 +23,7 @@ const path = require("node:path");
     await p.tap("#begin");
     assert.match(await p.locator("#intent").innerText(), /パリィ不可/);
     await p.evaluate(() => {
-      rollGuard = () => false;
+      rollUnavoidable = rollGuard = () => false;
       rollDrain = () => false;
       rollRhythm = () => null;
       rollFierce = () => false;

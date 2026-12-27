@@ -48,7 +48,7 @@ const { pathToFileURL } = require("node:url");
     );
     await p.reload();
     await p.evaluate(() => {
-      rollGuard = rollRare = rollCritical = enemyEvades = () => false;
+      rollUnavoidable = rollGuard = rollRare = rollCritical = enemyEvades = () => false;
     });
     await p.tap("#begin");
     assert.equal(await p.innerText("#fighterName"), "アイン・ウォルフ");

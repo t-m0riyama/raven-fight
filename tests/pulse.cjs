@@ -15,7 +15,7 @@ const path = require("node:path");
     await p.tap("#begin");
     await p.evaluate(() => {
       rollCritical = () => false;
-      rollGuard = () => false;
+      rollUnavoidable = rollGuard = () => false;
       rollDrain = () => false;
       rollRhythm = () => null;
       rollFierce = () => false;

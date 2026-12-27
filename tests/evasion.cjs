@@ -12,7 +12,7 @@ const path = require("node:path");
     await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
     await p.evaluate(() => {
       rollCritical = () => false;
-      rollGuard = () => false;
+      rollUnavoidable = rollGuard = () => false;
       rollDrain = () => false;
       rollRhythm = () => null;
       rollFierce = () => false;
@@ -100,7 +100,7 @@ const path = require("node:path");
     await p.reload();
     await p.click("#begin");
     await p.evaluate(() => {
-      rollCritical = rollGuard = rollRare = () => false;
+      rollCritical = rollUnavoidable = rollGuard = rollRare = () => false;
       start(0);
       mp = 3;
       stagger = 68;

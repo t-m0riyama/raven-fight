@@ -3829,3 +3829,46 @@ main.broken:not([data-encounter="gald"]) #enemy::after {
 @media (orientation: landscape) {
   main.broken.boss #enemy::after { left: 26%; top: 26%; }
 }
+
+main.sure #intent,
+main.sure nav button:nth-child(2) {
+  color: #ffe592;
+  border-color: #ffcf59;
+  background: #352305;
+  box-shadow: 0 0 12px #ffb73180;
+}
+main.sure #intent {
+  font-size: clamp(11px, 1.2vw, 16px);
+  letter-spacing: 0;
+  padding: 3px;
+}
+main.sure #enemy {
+  background: radial-gradient(ellipse, #ffbd3366, transparent 68%);
+}
+#hero.barrier::before,
+#hero.barrier::after {
+  content: "";
+  position: absolute;
+  inset: 8% 0;
+  z-index: 8;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 3px solid #fff3ba;
+  box-shadow: inset 0 0 34px #ffbc37, 0 0 22px #ffcc54;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hero.barrier::after {
+    animation: guardWave 600ms ease-out forwards;
+  }
+}
+@keyframes guardWave {
+  to { transform: scale(1.55); opacity: 0; }
+}
+
+.sureBurst {
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  box-shadow: 0 0 22px currentColor, inset 0 0 18px currentColor;
+  pointer-events: none;
+}

@@ -27,7 +27,7 @@ async function play(page) {
   const result = page.locator("dialog[open]");
   await page.evaluate(() => {
     rollCritical = () => false;
-    rollGuard = () => false;
+    rollUnavoidable = rollGuard = () => false;
     rollDrain = () => false;
     rollRhythm = () => null;
     rollFierce = () => false;
@@ -174,7 +174,7 @@ async function play(page) {
   await page.reload();
   await page.evaluate(() => {
     rollCritical = () => false;
-    rollGuard = () => false;
+    rollUnavoidable = rollGuard = () => false;
     rollDrain = () => false;
     rollRhythm = () => null;
     rollFierce = () => false;
@@ -226,7 +226,7 @@ async function play(page) {
   await page.reload();
   await page.evaluate(() => {
     rollCritical = () => false;
-    rollGuard = () => false;
+    rollUnavoidable = rollGuard = () => false;
     rollDrain = () => false;
     rollRhythm = () => null;
     rollFierce = () => false;
@@ -306,7 +306,7 @@ async function play(page) {
   await page.reload();
   await page.evaluate(() => {
     rollCritical = () => false;
-    rollGuard = () => false;
+    rollUnavoidable = rollGuard = () => false;
     rollDrain = () => false;
     rollRhythm = () => null;
     rollFierce = () => false;
