@@ -1420,25 +1420,44 @@ dialog:first-of-type {
   letter-spacing: 2px;
 }
 #available {
-  margin: 0 0 16px;
-  font-size: 16px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  font: 15px/1.5 sans-serif;
+  color: #d3dce3;
 }
+#remaining, .allocation { color: var(--gold); }
+.breakdown {
+  grid-column: 2 / 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px clamp(6px, 2vw, 12px);
+  font: 12px/1.5 sans-serif;
+  color: #b3c1cc;
+  letter-spacing: 0;
+}
+.breakdown span { margin-left: auto; }
+.gain, .attribute.changed output { color: #8cead8; }
+.attribute button:last-child { grid-column: 4; }
 .attribute {
   display: grid;
   grid-template-columns: 40px 1fr auto 40px;
   align-items: center;
-  gap: 9px;
+  gap: 4px 9px;
   text-align: left;
   border-top: 1px solid #b4905844;
   padding: 7px 0;
   font-size: 15px;
 }
 .attribute button {
+  grid-row: 1 / 3;
   margin: 0;
   padding: 6px;
   height: 40px;
 }
 .attribute output {
+  text-align: right;
   color: white;
   font: 16px Georgia;
 }
@@ -4363,9 +4382,9 @@ main.wings.wolfPlayer #hero .bolt.guard {
     </dialog>
     <dialog id="level" aria-labelledby="levelTitle">
       <h2 id="levelTitle">能力強化</h2>
-      <p id="available"></p>
+      <p id="available"><span id="allocated"></span><strong id="remaining"></strong></p>
       <div id="attributes"></div>
-      <p class="note">1ポイントで表示分上昇。未使用分は持ち越せます。確定後の振り直しは、リセットの解放後にできます。</p>
+      <p class="note">累計は装備を除いた初期値からの上昇量です。未使用分は持ち越せます。確定後の振り直しは、リセットの解放後にできます。</p>
       <button id="reset"></button>
       <button id="confirm">強化を確定</button>
       <button id="cancel">変更せず戻る</button>
@@ -5850,16 +5869,22 @@ function train() {
   training.showModal();
 }
 function renderDraft() {
-  $("#available").textContent = "残り " + points(draft) + " pt";
-  $("#confirm").disabled = draft.every((n, i) => n === progress.spent[i]);
+  const editing = draft.some((n, i) => n !== progress.spent[i]);
+  const allocated = draft.reduce((sum, n) => sum + n, 0);
+  $("#allocated").textContent = (editing ? "変更後 " : "使用済み ") + allocated + " pt";
+  $("#remaining").textContent = "残り " + points(draft) + " pt";
+  $("#confirm").disabled = !editing;
   $("#reset").disabled = !resetUnlocked() || draft.every((n) => !n);
   $("#reset").textContent = resetUnlocked()
     ? "強化をリセット"
     : "強化をリセット（ランク20で解放）";
   all("#attributes .attribute").forEach((row, i) => {
-    row.querySelector("output").textContent =
-      value(i) +
-      (draft[i] !== progress.spent[i] ? " → " + value(i, draft) : "");
+    const changed = draft[i] !== progress.spent[i];
+    const next = value(i, draft);
+    row.classList.toggle("changed", changed);
+    row.querySelector("output").textContent = changed ? value(i) + " → " + next : next;
+    row.querySelector(".allocation").textContent = draft[i] + " pt";
+    row.querySelector(".gain").textContent = "累計 +" + (next - attributes[i][1]);
     row.firstElementChild.disabled = draft[i] === floor[i];
     row.lastElementChild.disabled = points(draft) === 0;
   });
@@ -5872,9 +5897,9 @@ attributes.forEach(([name, base, step], i) => {
     name +
     'を戻す">−</button><span>' +
     name +
-    "　+" +
-    step +
-    '</span><output></output><button aria-label="' +
+    '</span><output></output>' +
+    '<div class="breakdown"><b class="allocation"></b><b class="gain"></b>' +
+    '<span>1 ptで +' + step + '</span></div><button aria-label="' +
     name +
     'を上げる">＋</button>';
   row.firstElementChild.onclick = () => {
@@ -9021,7 +9046,7 @@ function showTitle() {
     [2, $("#skillName").textContent],
   ]) {
     const row = all("#attributes .attribute")[i];
-    row.querySelector("span").textContent = name + "　+" + attributes[i][2];
+    row.querySelector("span").textContent = name;
     row.firstElementChild.setAttribute("aria-label", name + "を戻す");
     row.lastElementChild.setAttribute("aria-label", name + "を上げる");
     relics[i - 1][2] = name;
