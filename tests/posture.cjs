@@ -1,9 +1,9 @@
-const { chromium } = require("playwright-core");
+const launch = require("./launch.cjs");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const path = require("node:path");
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await launch();
   try {
     const p = await browser.newPage({
       viewport: { width: 390, height: 844 },

@@ -1,8 +1,8 @@
-const { chromium } = require("playwright-core");
+const launch = require("./launch.cjs");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await launch();
   try {
     const p = await browser.newPage({
       viewport: { width: 390, height: 844 },
@@ -15,7 +15,7 @@ const { pathToFileURL } = require("node:url");
     });
     p.setDefaultTimeout(10000);
     p.setDefaultNavigationTimeout(60000);
-    await p.goto(pathToFileURL("index.html").href + "?route=classic");
+    await p.goto(pathToFileURL(require.resolve("../index.html")).href + "?route=classic");
     await p.tap("#trophies");
     assert(await p.isDisabled("#wolfChoice"));
     await p.tap("#closeHall");
