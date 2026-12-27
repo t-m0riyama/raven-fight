@@ -1084,7 +1084,8 @@ rushButton.onclick = async () => {
       if (katana()) quickDraw(cut);
       bladeTrail(enemy, cut, "#7efaff");
       spark(enemy, "#96edff", 28 + Math.random() * 44, 32 + Math.random() * 32);
-      impactSound("slash", count === 8, count < 8);
+      if (chargedWolf()) discharge(count === 8 ? "heavy" : "short");
+      else impactSound("slash", count === 8, count < 8);
       flurry.textContent = count + " HIT　−" + total;
       draw("ブレイクラッシュ　" + count + " / 8");
       if (count === 8 || !life) {
@@ -1109,45 +1110,93 @@ rushButton.onclick = async () => {
 flurry.onclick = () => rushTap?.();
 // Coordinates along the blade in each unscaled Wolf sprite, before mirroring.
 const bladeAxes = {
-  guard: [.55, .42, .09, .59],
-  thrust: [.73, .29, .99, .29],
+  guard: [.51, .425, .09, .565],
+  thrust: [.73, .28, .99, .28],
   sweepCut: [.75, .55, .99, .91],
   cleave: [.75, .55, .99, .91],
   dodge: [.47, .29, .94, .13],
 };
-function lightning(kind, sprite) {
+const chargedWolf = () => wings > 0 && wolfPlayer();
+
+// Both ends of a discharge touch the steel. Only the fine forks leave it.
+function arcStroke(ctx, x, length, height) {
+  const path = new Path2D(), forks = new Path2D();
+  path.moveTo(x, 0);
+  for (let i = 1; i < 14; i++) {
+    const t = i / 14;
+    const a = x + length * (t + (Math.random() - .5) * .09);
+    const b = height * Math.sin(Math.PI * t) * (.25 + Math.random());
+    path.lineTo(a, b);
+    if (Math.random() < .18) {
+      forks.moveTo(a, b);
+      forks.lineTo(a + 7, b + height * .5);
+      forks.lineTo(a + 3, b + height * .65);
+      forks.lineTo(a + 14, b + height * (1 + Math.random()));
+    }
+  }
+  path.lineTo(x + length, 0);
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "#238dff";
+  ctx.shadowBlur = 6;
+  ctx.strokeStyle = "#308cffa8";
+  ctx.lineWidth = 3;
+  ctx.stroke(path);
+  ctx.shadowBlur = 2;
+  ctx.strokeStyle = "#a9ecff";
+  ctx.lineWidth = .85;
+  ctx.stroke(forks);
+  ctx.strokeStyle = "#f3ffff";
+  ctx.lineWidth = 1.7;
+  ctx.stroke(path);
+}
+
+function lightning(kind, sprite, portrait = false) {
   const bolt = document.createElement("canvas");
-  bolt.className = "pose bolt " + kind;
+  bolt.className = portrait ? "awakenedArt cutinBolt" : "pose bolt " + kind;
+  bolt.style.aspectRatio = sprite.naturalWidth + " / " + sprite.naturalHeight;
   const w = bolt.width = 480;
   const h = bolt.height = Math.round(w * sprite.naturalHeight / sprite.naturalWidth);
   const [x, y, u, v] = bladeAxes[kind];
   const ctx = bolt.getContext("2d");
-  ctx.translate(x * w, y * h);
-  ctx.rotate(Math.atan2((v-y)*h, (u-x)*w));
   const length = Math.hypot((u-x)*w, (v-y)*h);
-  ctx.shadowColor = "#008cff";
-  ctx.shadowBlur = 14;
-  for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    for (let i = 1; i <= 16; i++) {
-      const a = length * i / 16;
-      const b = side * [4, 15, 7, 10, -2][i % 5];
-      ctx.lineTo(a, b);
-      if (i % 5 === 2) {
-        ctx.lineTo(a - 10, b + side * 14);
-        ctx.lineTo(a + 8, b + side * 30);
-        ctx.moveTo(a, b);
-      }
-    }
-    ctx.strokeStyle = "#278dff";
-    ctx.lineWidth = 7;
-    ctx.stroke();
-    ctx.strokeStyle = "#efffff";
-    ctx.lineWidth = 3;
-    ctx.stroke();
+  const idle = kind === "guard" || (kind === "dodge" && !portrait);
+  function redraw() {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(x * w, y * h);
+    ctx.rotate(Math.atan2((v-y)*h, (u-x)*w));
+    const span = length * (.3 + Math.random() * .34);
+    const side = Math.random() < .5 ? -1 : 1;
+    arcStroke(ctx, Math.random() * (length - span), span, side * (idle ? 13 : 14));
+    if (!idle || Math.random() < .45)
+      arcStroke(ctx, Math.random() * length * .65, length * .32, -side * 8);
+    ctx.restore();
   }
+  function refresh() {
+    if (!bolt.isConnected || (portrait && $("#cut").hidden)) return;
+    if (portrait || kind === "guard" || (hero.classList.contains("striking") && hero.dataset.motion === kind) ||
+        (kind === "dodge" && hero.classList.contains("evading"))) redraw();
+    if (!reducedMotion.matches) setTimeout(refresh, 58 + Math.random() * 68);
+  }
+  redraw();
+  if (!reducedMotion.matches) setTimeout(refresh, 90);
   return bolt;
+}
+
+function shockEnemy(heavy) {
+  if (reducedMotion.matches) return;
+  const layer = document.createElement("canvas");
+  layer.className = "shockArcs";
+  layer.width = layer.height = 400;
+  const ctx = layer.getContext("2d");
+  ctx.translate(200, 178);
+  for (let i = 0; i < (heavy ? 8 : 5); i++) {
+    ctx.rotate(1 + Math.random() * .5);
+    arcStroke(ctx, Math.random() * 42, 60 + Math.random() * 95, 26);
+  }
+  enemy.append(layer);
+  layer.animate([{opacity: 1}, {opacity: .24}, {opacity: .84}, {opacity: 0}],
+    heavy ? 320 : 190).onfinish = () => layer.remove();
 }
 
 function equipAwakening() {
@@ -1703,7 +1752,8 @@ function shootBat(i) {
     attackPose("sweepCut", false);
     bladeTrail(enemy, "sweepCut", "#c8f4ff");
     impactSound("sweepCut", true);
-  } else impactSound("shot", true);
+  } else if (chargedWolf()) discharge("hit");
+  else impactSound("shot", true);
   judgeHeat(i === swarm.core);
   if (i === swarm.core) {
     stats.batShot = true;
@@ -1875,7 +1925,8 @@ async function fire(i) {
   if (katana()) {
     bladeTrail($("#sight"), "sweepCut", "#c8f4ff");
     impactSound("sweepCut", true);
-  } else {
+  } else if (chargedWolf()) discharge("hit", false);
+  else {
     impactSound("shot", true);
     tone(135, 20, 0.42, 0.35, "triangle");
     noise(6500, 110, 0.4, 0.47);
@@ -2449,6 +2500,38 @@ function effectBus() {
   }
   return effects;
 }
+// A sharp arc followed by uneven, rapidly decaying bursts of electrical buzz.
+function discharge(kind, showShock = true) {
+  const heavy = kind === "heavy" || kind === "final";
+  if (showShock) shockEnemy(heavy);
+  if (!audio || muted) return;
+  const duration = { short: .105, hit: .24, heavy: .36, final: .56 }[kind];
+  const rate = audio.sampleRate;
+  const buffer = audio.createBuffer(1, Math.ceil(rate * duration), rate);
+  const samples = buffer.getChannelData(0);
+  let phase = 0, next = 0, burst = 0, pitch = 0, hiss = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    if (t >= next) {
+      burst = t;
+      next += .009 + Math.random() * .036;
+      pitch = 95 + Math.random() * 95;
+    }
+    const age = t - burst;
+    const spark = Math.exp(-age * 320);
+    phase += 2 * Math.PI * (pitch + 620 * spark) / rate;
+    hiss += .48 * (Math.random() * 2 - 1 - hiss);
+    const buzz = Math.tanh(4 * Math.sin(phase + .7 * Math.sin(phase * 5)));
+    const decay = Math.exp(-age * 80) * (1 - t / duration);
+    samples[i] = decay * (.24 * buzz + (.44 + spark) * hiss);
+  }
+  const source = audio.createBufferSource(), gain = audio.createGain();
+  source.buffer = buffer;
+  gain.gain.value = kind === "short" ? .38 : heavy ? .95 : .72;
+  source.connect(gain).connect(effectBus());
+  source.start();
+}
+
 // Short contacts in a flurry leave space for the last blade to ring.
 function impactSound(kind, heavy = false, short = false, volume = 1) {
   if (muted || !audio) return;
@@ -3157,7 +3240,8 @@ async function hit(a, b, n, special = false, motion, critical = false) {
   if (a === hero) await wait(move.delay);
   const contactVolume =
     a === hero && main.classList.contains("eclipse") ? 0.8 : 1;
-  if (cut) {
+  const electric = a === hero && chargedWolf();
+  if (cut && !electric) {
     noise(5200, 640, 0.22, 0.31 * contactVolume, true);
     noise(1420, 130, 0.38, 0.6 * contactVolume, true);
   }
@@ -3169,6 +3253,7 @@ async function hit(a, b, n, special = false, motion, critical = false) {
   const judgment =
     a === hero && wolfPlayer() && main.classList.contains("eclipse");
   if (judgment) judgmentHit(3);
+  else if (electric) discharge(critical || special || n >= life ? "heavy" : "hit");
   else
     impactSound(
       a === enemy && gald() ? "kick" : kind,
@@ -3245,7 +3330,7 @@ async function hit(a, b, n, special = false, motion, critical = false) {
       })),
       260,
     ).onfinish = () => line.remove();
-    if (j > 0 && !judgment) {
+    if (j > 0 && !judgment && !electric) {
       const last = j === trails - 1;
       impactSound(melee ? kind : "slash", last, !last, contactVolume);
     }
@@ -3712,6 +3797,7 @@ async function end(win) {
 // The horn combo lands with a short body impact and a lower, longer follow-through.
 function judgmentHit(index) {
   const final = index === 3;
+  if (chargedWolf()) return discharge(final ? "final" : "hit");
   impactSound(index % 2 ? "kick" : "punch", true, false, final ? 1.08 : 0.94);
   noise(680, 88, 0.14, 0.36, true);
   tone(174 - index * 11, 55, final ? 0.42 : 0.26, 0.31, "triangle");
@@ -3743,11 +3829,7 @@ function cutinArt(wolf) {
   art.classList.add("awakenedArt");
   if (!wolf) return [art];
   // Use the same blade coordinates and framing as the battle pose.
-  const bolts = new Image();
-  bolts.alt = "";
-  bolts.className = "awakenedArt cutinBolt";
-  bolts.src = lightning("dodge", sprites[17]).toDataURL();
-  return [art, bolts];
+  return [art, lightning("dodge", sprites[17], true)];
 }
 
 function twinPortrait(wolf) {
@@ -3837,7 +3919,7 @@ async function eclipse() {
     twin ? 1500 : 1100,
   ).finished;
   cut.hidden = true;
-  cut.querySelectorAll(".portrait").forEach(panel => panel.remove());
+  cut.querySelectorAll(".portrait, .cutinBolt").forEach(panel => panel.remove());
   cut.classList.remove("duet");
   if (wolfPlayer()) {
     spark(hero, "#90ffdf");
