@@ -140,7 +140,17 @@ async function play(page) {
   await result.waitFor();
   assert.match(await result.innerText(), /完全勝利/);
   assert.equal(await page.evaluate(() => tracks.boss.target), 0.16);
-  await page.tap("#upgrade");
+  // The two-battle route leaves the rank and the points alone.
+  assert.deepEqual(
+    await page.evaluate(() => [progress.rank, progress.nightRank, points()]),
+    [1, 1, 0],
+  );
+  assert.match(await result.innerText(), /ランクは上がりません/);
+  assert.equal(await page.isVisible("#upgrade"), false);
+  await page.evaluate(() => {
+    progress.rank = 2;
+    train();
+  });
   await page.tap(".attribute:first-child button:last-child");
   await page.tap(".attribute:nth-child(2) button:last-child");
   await page.tap("#confirm");
@@ -149,7 +159,7 @@ async function play(page) {
     [2, 1, 162, 26],
   );
   await page.tap("#hard");
-  assert.deepEqual(await state(), [162, 420, 2, 0, 0]);
+  assert.deepEqual(await state(), [162, 380, 2, 0, 0]);
   // Start at the second encounter's heavy attack to cover its three separate hits.
   await page.evaluate(() => {
     start(1);
@@ -161,7 +171,7 @@ async function play(page) {
     document.querySelector("#log").textContent.includes("3 / 3"),
   );
   await ready();
-  assert.deepEqual(await state(), [147, 705, 4, 3, 0]);
+  assert.deepEqual(await state(), [147, 635, 4, 3, 0]);
   await page.evaluate(() => {
     hp = 1;
     draw("");
@@ -189,8 +199,13 @@ async function play(page) {
   });
   assert.deepEqual(
     await page.evaluate(() => [progress.rank, points()]),
-    [3, 4],
+    [2, 1],
   );
+  // The checks below were balanced for rank 3.
+  await page.evaluate(() => {
+    progress.rank = 3;
+    save();
+  });
   await page.tap("#home");
   await page.waitForFunction(() => tracks.title.target > 0);
   // Put the boss just below the break threshold. A successful normal attack
