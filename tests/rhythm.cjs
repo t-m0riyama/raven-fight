@@ -15,7 +15,7 @@ const path = require("node:path");
       main.classList.remove("opening");
       rollRare = () => false;
       rollFierce = () => true;
-      rollGuard = () => false;
+      rollUnavoidable = rollGuard = () => false;
       rollDrain = () => false;
       rollRhythm = () => "速溜速";
       const states = [];

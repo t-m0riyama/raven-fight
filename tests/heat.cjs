@@ -20,7 +20,7 @@ const { pathToFileURL } = require("node:url");
         rollRhythm =
         rollRare =
         rollCritical =
-        rollGuard =
+        rollUnavoidable = rollGuard =
         rollDrain =
           () => false;
     });

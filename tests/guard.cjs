@@ -13,6 +13,7 @@ const path = require("node:path");
     p.on("pageerror", (e) => errors.push(e));
     await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
     await p.evaluate(() => {
+      rollUnavoidable = () => false;
       rollGuard = () => true;
       rollRare = rollCritical = rollFierce = () => false;
       rollDrain = () => false;

@@ -29,7 +29,7 @@ const path = require("node:path");
       normal: 875,
     });
     const variantsCheck = await p.evaluate(() => {
-      rollCritical = rollFierce = rollGuard = () => false;
+      rollCritical = rollFierce = rollUnavoidable = rollGuard = () => false;
       rollRhythm = () => null;
       rollDrain = () => true;
       const result = [];

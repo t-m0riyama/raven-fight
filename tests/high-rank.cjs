@@ -10,7 +10,7 @@ const { pathToFileURL } = require("node:url");
     await p.goto(pathToFileURL(require.resolve("../index.html")).href+"?route=classic", { timeout: 60000 });
     await p.evaluate(() => {
       rollRare =
-        rollGuard =
+        rollUnavoidable = rollGuard =
         rollDrain =
         rollFierce =
         rollCritical =

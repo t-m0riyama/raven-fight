@@ -21,7 +21,7 @@ const path = require("node:path");
         window.lastTapPrevented = e.defaultPrevented;
       });
       rollCritical = () => false;
-      rollGuard = () => false;
+      rollUnavoidable = rollGuard = () => false;
       rollDrain = () => false;
       rollRhythm = () => null;
       rollFierce = () => false;

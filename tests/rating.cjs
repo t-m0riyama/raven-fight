@@ -14,7 +14,7 @@ const path = require("node:path");
     await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
     await p.evaluate(() => {
       rollRare = rollCritical = rollFierce = () => false;
-      rollGuard = () => false;
+      rollUnavoidable = rollGuard = () => false;
       rollDrain = () => false;
       rollRhythm = () => null;
     });
