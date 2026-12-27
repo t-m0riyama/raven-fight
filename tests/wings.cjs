@@ -17,6 +17,9 @@ const path = require("node:path");
     });
     await p.goto(pathToFileURL(path.resolve(__dirname, "../index.html")).href+"?route=classic");
     await p.evaluate(() => {
+      window.addEventListener("touchend", (e) => {
+        window.lastTapPrevented = e.defaultPrevented;
+      });
       rollCritical = () => false;
       rollGuard = () => false;
       rollDrain = () => false;
@@ -36,6 +39,7 @@ const path = require("node:path");
       await target.tap();
       await p.waitForTimeout(400);
       assert.equal(await p.evaluate(() => visualViewport.scale), scale);
+      assert.equal(await p.evaluate(() => window.lastTapPrevented), true);
     };
     await checkDoubleTap(".wordmark");
     await p.tap("#begin");
