@@ -68,6 +68,18 @@ async function probe() {
           delete main.dataset.view;
         }
     }
+    // Include the dual cut-in and the partner contact in the recording.
+    route = fullRoute;
+    start("boss");
+    life = max[1] = 3000;
+    charge = 4;
+    setHeat(100);
+    timing = async () => "pulse";
+    draw("");
+    main.dataset.view = "attack";
+    const twin = eclipse();
+    await measure("attack", "twin", 6000);
+    await twin;
     await send(result);
   } catch (error) {
     await send({ error: String(error) });
