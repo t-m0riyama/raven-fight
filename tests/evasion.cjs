@@ -120,7 +120,11 @@ const path = require("node:path");
       await p.evaluate(() => [stats.attempts, stats.strike, max[0] - life, stagger, mp]),
       [2, 2, 100, 100, 0],
     );
+    await p.reload();
+    await p.waitForSelector("#begin:enabled");
+    assert.equal(await p.locator("#calm").isVisible(), false);
     await p.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(await p.locator("#calm").isVisible(), true);
     await p.reload();
     await p.waitForSelector("#begin:enabled");
     assert.equal(await p.locator(".weather").count(), 0);

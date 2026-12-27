@@ -1343,6 +1343,29 @@ main.opening #titleScreen {
   display: block;
   visibility: hidden;
 }
+/* Out of the flow, so that showing it moves nothing. */
+#calm {
+  display: none;
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-shadow: 0 1px 4px #000;
+}
+@media (prefers-reduced-motion: reduce) {
+  #calm {
+    display: block;
+  }
+}
+/* Phones have no room below, but there is a gap above the start button. */
+@media (max-aspect-ratio: 1/1) {
+  #calm {
+    top: auto;
+    margin-top: 6px;
+  }
+}
 #training:hover,
 #listen:hover,
 #upgrade:hover {

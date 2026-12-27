@@ -1350,6 +1350,29 @@ main.opening #titleScreen {
   display: block;
   visibility: hidden;
 }
+/* Out of the flow, so that showing it moves nothing. */
+#calm {
+  display: none;
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-shadow: 0 1px 4px #000;
+}
+@media (prefers-reduced-motion: reduce) {
+  #calm {
+    display: block;
+  }
+}
+/* Phones have no room below, but there is a gap above the start button. */
+@media (max-aspect-ratio: 1/1) {
+  #calm {
+    top: auto;
+    margin-top: 6px;
+  }
+}
 #training:hover,
 #listen:hover,
 #upgrade:hover {
@@ -3822,6 +3845,7 @@ main.broken:not([data-encounter="gald"]) #enemy::after {
         <div class="sigil" aria-hidden="true">✦</div>
         <div role="heading" aria-level="1" class="wordmark">RAVEN <span>FIGHT</span></div>
         <div class="subtitle">月蝕の橋</div>
+        <p id="calm">端末の設定により、演出を減らしています</p>
         <button id="begin" disabled>読み込み中…</button>
         <button id="training"></button><button hidden id="gear"></button>
         <button id="listen">♪　タップでタイトル曲を再生</button>
