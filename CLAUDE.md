@@ -34,7 +34,7 @@ ls tests/*.cjs | xargs -P 2 -I{} node {}             # all tests
 
 ## Deployment
 
-`.github/workflows/pages.yml` publishes only `index.html`, and only when a push to `main` changes it. `src/` changes reach players after `build.py` runs and the new `index.html` is committed. To publish again without a change: `gh workflow run pages.yml`.
+`.github/workflows/pages.yml` publishes only `index.html`, and only when a push to `main` changes it. `src/` changes reach players after `build.py` runs and the new `index.html` is committed. `check.yml` fails a pull request whose `index.html` is out of date. To publish again without a change: `gh workflow run pages.yml`.
 
 ## Battle architecture (`src/battle.js`)
 
@@ -54,7 +54,7 @@ A turn flows through these functions:
 - The player is Raven or Wolf (`wolfPlayer()`), and the other one is the duel opponent. Check skill, sprite and label changes for both.
 - `sprites` is indexed by position in the `Promise.all` list at the end of the file. Append new poses after the existing ones and before `downPoses`.
 - `pose()` does not decode images. `warm()` decodes the player's and the enemy's poses one at a time at the title and at `start()`, so their first use does not stall. Add new poses to `heroPoses()` or `foePoses()`.
-- Check rendering changes in iOS Safari (the Simulator works), not only Chrome. Painting hidden images drops Safari to about 10 fps, full-size filtered afterimages halve its frame rate during attacks, and without `decoding = "sync"` a fighter can stay blank after an encounter starts.
+- After a change to images, canvas, filters or animation, run `node tools/ios_check.cjs` and look at the video it saves. The tests only use Chrome, which stays smooth where Safari drops to 10 fps or leaves a fighter blank.
 - Progress is stored in `localStorage` under `raven.moonbridge.v1`. Validation and defaults near the top keep old saves loading; new fields need a default there.
 - Animations must respect `reducedMotion`. If a phone shows fewer effects than a PC, ask about the OS "Reduce Motion" setting first; no effect is removed by device or screen size.
 
