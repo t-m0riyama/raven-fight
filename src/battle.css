@@ -705,6 +705,15 @@ main[data-view="defend"] #hero.striking[data-motion="thrust"] .thrust {
   height: 74%;
   top: 17%;
 }
+#ring.veiled:before {
+  opacity: 0;
+}
+main.elusive #intent {
+  background: #231640f5;
+  color: #e3ccff;
+  border: 1px solid #b48cf0;
+  font-weight: bold;
+}
 #ring.ready {
   box-shadow:
     0 0 16px #ffcf71,
@@ -918,6 +927,16 @@ main.night #enemy canvas {
 }
 main.night.eclipse #sky {
   filter: brightness(0.38) sepia(0.5) hue-rotate(220deg);
+}
+main.abyss #sky {
+  filter: sepia(0.55) hue-rotate(205deg) saturate(2.1) brightness(0.68);
+}
+main.abyss #wave,
+main.abyss #intent {
+  color: #d3a6ff;
+}
+main.abyss #enemy canvas {
+  filter: drop-shadow(0 0 8px #8a3cff88);
 }
 #intent.danger {
   color: #ffc0ac;
@@ -1691,7 +1710,8 @@ main.awakened #sky {
   visibility: hidden;
 }
 #choices,
-#collection {
+#collection,
+#treasures {
   display: grid;
   gap: 6px;
   margin-top: 9px;
@@ -1701,7 +1721,8 @@ main.awakened #sky {
   font-size: 15px;
 }
 #choices button,
-#collection button {
+#collection button,
+#treasures button {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -1711,7 +1732,8 @@ main.awakened #sky {
   font-size: 15px;
 }
 #choices b,
-#collection b {
+#collection b,
+#treasures b {
   border: 1px solid #ab8d5e;
   border-radius: 50%;
   width: 34px;
@@ -1720,7 +1742,8 @@ main.awakened #sky {
   color: #efca89;
 }
 #choices em,
-#collection em {
+#collection em,
+#treasures em {
   font: 13px sans-serif;
   color: #c2dedc;
 }
@@ -1803,7 +1826,33 @@ dialog:first-of-type h1 {
   color: #dbcdb7;
   line-height: 1.5;
 }
+#choices.sacred:not(:empty)::after {
+  content: "選ばずに進んでも、次の冥月制覇で選べます";
+}
+#choices button.treasure,
+#treasures button {
+  border-color: #9a6fd6;
+  background: linear-gradient(115deg, #2c1a4a, #100f20);
+}
+#choices .treasure b,
+#treasures .treasure b {
+  flex: none;
+  border-color: #b48cf0;
+  color: #dcc2ff;
+}
+#treasures button[aria-pressed="true"] {
+  border-color: #e6cfff;
+  box-shadow: inset 0 0 14px #a467ff88;
+}
+#slots {
+  margin: 16px 0 0;
+  color: #dcc2ff;
+}
 @media (max-width: 360px) {
+  main #rhythm {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
   .awakened #nameplate {
     font-size: 13px;
   }
@@ -1811,7 +1860,8 @@ dialog:first-of-type h1 {
     display: none;
   }
   #choices button,
-  #collection button {
+  #collection button,
+  #treasures button {
     font-size: 13px;
     padding: 6px;
   }

@@ -14,9 +14,10 @@ const { pathToFileURL } = require("node:url");
       rollGuard = rollFierce = rollDrain = () => false;
       rollRhythm = () => null;
       rollCritical = rollRare = rollCounter = enemyEvades = () => false;
+      rollMix = rollElusive = () => null;
       const random = Math.random;
       try {
-        for (const [blood, boss, rate] of [[false, false, .15], [true, false, .2], [true, true, .25]]) {
+        for (const [blood, boss, rate] of [[false, false, .15], [false, true, .25], [true, false, .25], [true, true, .3]]) {
           night = blood;
           awakened = boss;
           Math.random = () => rate;

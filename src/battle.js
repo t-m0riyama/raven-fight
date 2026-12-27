@@ -22,7 +22,9 @@ let hp,
   damage,
   charge,
   stats;
+// The abyss (冥月) is a deeper blood moon: `night` stays true there, so it keeps that behavior.
 let night = false,
+  deep = false,
   hits = 1;
 const fullRoute = ["gald", "duel", "vesper", "boss"],
   shortRoute = ["duel", "boss"];
@@ -89,7 +91,27 @@ try {
 
 progress.fullWins ??= 0;
 progress.nightRank ??= 1;
-const currentRank = () => (night ? progress.nightRank : progress.rank);
+// Clearing the abyss never gives skill points, so rankUps() leaves this rank out.
+if (!Number.isSafeInteger(progress.abyssRank) || progress.abyssRank < 1)
+  progress.abyssRank = 1;
+const abyss = () => night && deep;
+const abyssUnlocked = () => progress.nightRank > 30;
+const modes = [
+  ["通常戦", "rank"],
+  ["血月", "nightRank"],
+  ["冥月", "abyssRank"],
+];
+const mode = () => (abyss() ? 2 : Number(night));
+const modeName = () => modes[mode()][0];
+const openModes = () => (abyssUnlocked() ? [0, 1, 2] : [0, 1]);
+function setMode(next) {
+  night = next > 0;
+  deep = next === 2;
+}
+const rankOf = (i) => progress[modes[i][1]];
+const currentRank = () => rankOf(mode());
+// The enemy's strength on the blood moon scale.
+const enemyRank = () => currentRank() + (abyss() ? 35 : 0);
 // Wolf follows the higher rank, so changing difficulty never locks the character.
 const bestRank = () => Math.max(progress.rank, progress.nightRank);
 const trophies = [
@@ -140,7 +162,9 @@ const trophies = [
   ["rare", "異彩の狩人", "レア個体を撃破", () => rare],
   ["master", "達人", "9,000点以上で勝利", (score) => score >= 9000],
   ["wolf", "正義の狩人", "ウォルフで連戦を制覇", () => w && wolfPlayer()],
-  ["night", "血月", "血月で連戦を制覇", () => w && night],
+  ["night", "血月", "血月で連戦を制覇", () => w && night && !abyss()],
+  ["abyss", "冥月", "冥月で4連戦を制覇", () => w && abyss() && route === fullRoute],
+  ["collector", "秘宝の蒐集者", "6種の秘宝をすべて手に入れる", () => progress.treasures.every(Boolean)],
   ["king", "王殺し", "覇王種を撃破", () => sovereign],
 ];
 // Only an existing save from the original trophy system carries the early unlock.
@@ -150,9 +174,8 @@ if (progress.legacyWolf === undefined)
 const wolfUnlocked = () => bestRank() >= 10 || progress.legacyWolf;
 // Each difficulty has its own rank trophies, derived from its rank.
 const milestones = (rank) => Math.floor(rank / 10);
-const difficultyName = (blood) => (blood ? "血月" : "通常戦");
-const milestoneName = (rank, blood) =>
-  difficultyName(blood) +
+const milestoneName = (rank, i) =>
+  modes[i][0] +
   "・" +
   (rank === 10
     ? "悪魔との契約"
@@ -162,13 +185,17 @@ const milestoneName = (rank, blood) =>
   "　RANK " +
   rank;
 const hasTrophy = (id) => progress.trophies.includes(id);
-const trophyVisible = ([id]) => id !== "twin" || wolfUnlocked();
+const trophyVisible = ([id]) =>
+  id === "twin"
+    ? wolfUnlocked()
+    : !["abyss", "collector"].includes(id) || abyssUnlocked();
 const trophyCount = () => {
   const visible = trophies.filter(trophyVisible);
   const won = visible.filter(([id]) => hasTrophy(id)).length;
-  const reached = milestones(progress.rank) + milestones(progress.nightRank);
+  const open = openModes();
+  const reached = open.reduce((sum, i) => sum + milestones(rankOf(i)), 0);
   // Each difficulty also lists its next goal.
-  return won + reached + "/" + (visible.length + reached + 2);
+  return won + reached + "/" + (visible.length + reached + open.length);
 };
 progress.trophies = trophies
   .filter(
@@ -192,7 +219,7 @@ function award(score) {
     nextRank % 10 === 0
   )
     names.push(
-      milestoneName(nextRank, night) +
+      milestoneName(nextRank, mode()) +
         (nextRank === 10 && !wolfUnlocked() ? "（アイン・ウォルフ解放）" : ""),
     );
   // Hidden achievements still count once their character is unlocked.
@@ -200,9 +227,12 @@ function award(score) {
     progress.trophies.push(...fresh.map(([id]) => id));
     save();
   }
-  if (!names.length) return;
-  $("#earned").hidden = false;
-  $("#earned").textContent = "🏆 " + names.join(" ／ ");
+  if (names.length) notice("🏆 " + names.join(" ／ "));
+}
+function notice(text) {
+  const box = $("#earned");
+  box.textContent = box.hidden ? text : box.textContent + " ／ " + text;
+  box.hidden = false;
 }
 $("#trophies").onclick = () => {
   $("#hall h2").textContent = "トロフィー　" + trophyCount();
@@ -210,14 +240,14 @@ $("#trophies").onclick = () => {
   $("#unlock").textContent = wolfUnlocked()
     ? "足払い → 魔角三連斬で威力＋30。断罪乱舞の成功でMP回復。"
     : "どちらかの難易度でランク10到達でアイン・ウォルフ解放（現在 " + bestRank() + " / 10）";
-  const ranks = [false, true].flatMap((blood) => {
-    const reached = blood ? progress.nightRank : progress.rank,
+  const ranks = openModes().flatMap((i) => {
+    const reached = rankOf(i),
       goals = milestones(reached) + 1;
-    return Array.from({ length: goals }, (_, i) => {
-      const rank = (goals - i) * 10;
+    return Array.from({ length: goals }, (_, j) => {
+      const rank = (goals - j) * 10;
       return [
-        milestoneName(rank, blood),
-        difficultyName(blood) + "でランク" + rank + "に到達",
+        milestoneName(rank, i),
+        modes[i][0] + "でランク" + rank + "に到達",
         reached >= rank,
       ];
     });
@@ -339,6 +369,60 @@ progress.mastery = relics.map((_, i) => {
     ? Math.min(3, n)
     : 0;
 });
+// Treasures (秘宝) from the abyss have their own slots and change how a skill works.
+// Each entry: id, mark, name, amount at a level, description of that amount.
+const treasures = [
+  ["phoenix", "翼", "不死鳥の羽根", (n) => 15 + 5 * n,
+    (x) => "1戦に1回、致死の連撃を耐えてHP" + x + "％回復"],
+  ["gauntlet", "篭", "報復の篭手", (n) => (17 + 3 * n) / 20,
+    (x) => "完全防御に成功すると大反撃（黒羽斬の" + x + "倍）"],
+  ["clock", "刻", "刹那の時計", (n) => (14 + n) / 10,
+    (x) => "ジャスト回避後、次に命中する攻撃技が必ず会心（" + x + "倍）"],
+  ["fang", "血", "吸血鬼の牙", (n) => 6 + n,
+    (x) => "与ダメージの" + x + "％を回復（1手に最大HPの" + x + "％まで）"],
+  ["heart", "火", "熾火の心臓", (n) => 40 + 10 * n,
+    (x) => "各戦をヒート" + x + "で始め、ヒートの被ダメージ増加を半減"],
+  ["wedge", "楔", "砕月の楔", (n) => (19 + n) / 10,
+    (x) => "ブレイク中の攻撃倍率が" + x + "倍になる"],
+];
+const treasureMax = 5;
+const ownedTreasures = progress.treasures;
+progress.treasures = treasures.map((_, i) => {
+  const n = ownedTreasures?.[i];
+  return Number.isSafeInteger(n) && n > 0 ? Math.min(treasureMax, n) : 0;
+});
+const treasureSlots = () => (progress.abyssRank > 30 ? 2 : 1);
+progress.worn = (Array.isArray(progress.worn) ? progress.worn : [])
+  .filter((i, at, list) => progress.treasures[i] > 0 && list.indexOf(i) === at)
+  .slice(0, treasureSlots());
+// The amount of an equipped treasure, or null without it.
+function treasure(id) {
+  const i = treasures.findIndex(([name]) => name === id);
+  return progress.worn.includes(i) ? treasures[i][3](progress.treasures[i]) : null;
+}
+// One treasure per five abyss ranks cleared. A skipped one stays due.
+const treasureDue = () =>
+  progress.treasures.reduce((a, b) => a + b, 0) <
+  Math.min(treasures.length * treasureMax, Math.floor((progress.abyssRank - 1) / 5));
+let revived = false,
+  focused = false,
+  absorbed = 0;
+const breakRate = () => treasure("wedge") ?? 1.5;
+const breakLabel = () => "次の攻撃 ×" + breakRate();
+// A sure critical from the clock serves the player's own skills, never a counter.
+const ownCritical = () => (focused ? (treasure("clock") ?? true) : rollCritical());
+function wound(amount) {
+  const dealt = Math.min(life, amount),
+    rate = treasure("fang");
+  life -= dealt;
+  if (!rate || !hp) return;
+  const limit = Math.ceil((value(0) * rate) / 100) - absorbed;
+  const heal = Math.min(value(0) - hp, limit, Math.round((dealt * rate) / 100));
+  if (heal <= 0) return;
+  absorbed += heal;
+  hp += heal;
+  effect(hero, "+" + heal, "#ff8fae");
+}
 const bonus = (i) =>
   progress.equip === i
     ? relicPower(i, progress.relics[i], progress.gold[i])
@@ -362,10 +446,74 @@ function equipped() {
   const i = progress.equip;
   return i < 0 ? "装備なし" : relicName(i) + " Lv." + progress.relics[i];
 }
+const treasureMarks = () =>
+  progress.worn.length
+    ? "　◈" + progress.worn.map((i) => treasures[i][1]).join("")
+    : "";
 function gearLabels() {
-  $("#gear").textContent = "装備　" + equipped();
+  $("#gear").textContent =
+    "装備　" + equipped() + treasureMarks();
   $("#wearing").textContent = equipped();
-  $("#gear").hidden = progress.equip < 0;
+  $("#gear").hidden = progress.equip < 0 && !progress.treasures.some(Boolean);
+}
+function treasureCard(i, reward) {
+  const [, mark, name, amount, describe] = treasures[i];
+  const level = progress.treasures[i] + Number(reward);
+  const on = progress.worn.includes(i);
+  const b = document.createElement("button");
+  b.className = "treasure";
+  b.innerHTML =
+    "<b>" +
+    mark +
+    "</b><span>" +
+    name +
+    "　Lv." +
+    level +
+    (reward ? (level === 1 ? "　NEW" : "　強化") : on ? "　装備中" : "") +
+    "<br><em>" +
+    describe(amount(level)) +
+    "</em></span>";
+  if (!reward) b.setAttribute("aria-pressed", on);
+  b.onclick = () => {
+    if (reward) {
+      progress.treasures[i] = level;
+      if (!on && progress.worn.length < treasureSlots()) progress.worn.push(i);
+      const complete = progress.treasures.every(Boolean) && !hasTrophy("collector");
+      if (complete) {
+        progress.trophies.push("collector");
+        notice("🏆 秘宝の蒐集者");
+      }
+      $("#choices").replaceChildren();
+      $("#lootTitle").textContent =
+        "獲得　" +
+        name +
+        " Lv." +
+        level +
+        (progress.worn.includes(i) ? "（装備中）" : "　◆　タイトルの「装備」で付け替え");
+    } else {
+      if (on) progress.worn = progress.worn.filter((x) => x !== i);
+      else progress.worn = [...progress.worn, i].slice(-treasureSlots());
+      renderTreasury();
+    }
+    save();
+    gearLabels();
+  };
+  return b;
+}
+function renderTreasury() {
+  $("#treasury").hidden = !abyssUnlocked();
+  $("#slots").textContent =
+    "秘宝　" +
+    progress.worn.length +
+    " / " +
+    treasureSlots() +
+    "枠" +
+    (treasureSlots() === 1 ? "　◆　冥月ランク30の制覇で2枠" : "");
+  $("#treasures").replaceChildren(
+    ...treasures.flatMap((_, i) => (progress.treasures[i] ? [treasureCard(i, false)] : [])),
+  );
+  if (!progress.treasures.some(Boolean))
+    $("#treasures").textContent = "冥月のランク5を制覇すると手に入ります。";
 }
 function gearCard(i, reward) {
   const [mark, name, description] = relics[i];
@@ -409,14 +557,28 @@ $("#gear").onclick = () => {
   progress.relics.forEach((level, i) => {
     if (level) list.append(gearCard(i, false));
   });
+  renderTreasury();
   $("#armory").showModal();
 };
 $("#closeGear").onclick = () => $("#armory").close();
-function rewards(win) {
+function rollTreasures() {
+  const pool = treasures.map((_, i) => i).filter((i) => progress.treasures[i] < treasureMax);
+  const picks = [];
+  while (pool.length && picks.length < 3)
+    picks.push(...pool.splice(Math.floor(Math.random() * pool.length), 1));
+  return picks;
+}
+function rewards(win, sacred = false) {
   $("#loot").hidden = !win;
   const choices = $("#choices");
   choices.replaceChildren();
+  choices.classList.toggle("sacred", sacred);
   if (!win) return;
+  if (sacred) {
+    $("#lootTitle").textContent = "秘宝　◆　1つ選択";
+    choices.append(...rollTreasures().map((i) => treasureCard(i, true)));
+    return;
+  }
   $("#lootTitle").textContent =
     rare?.levels > 1
       ? rare.name + " 討伐　金翼装備 Lv.＋" + rare.levels + "　◆　1つ選択"
@@ -431,7 +593,7 @@ function rewards(win) {
 }
 let ravenStagger = 0,
   ringUsed = false;
-const resistance = () => Math.min(25, Math.max(0, currentRank() - 3));
+const resistance = () => Math.min(25, Math.max(0, enemyRank() - 3));
 function pressureGain(base) {
   const flat = ringUsed ? 0 : bonus(3);
   return Math.round(
@@ -591,15 +753,54 @@ const sureMoves = {
   boss: ["覇王の威圧", 55, 20, "rise", "#ffd455"],
 };
 let unavoidable = null;
+// Blood moon and abyss only. `mixed` gives each hit of a chain its own rule.
+// `elusive` is a single blow whose ring vanishes or suddenly speeds up.
+let mixed = null,
+  elusive = null;
+const elusiveMoves = {
+  veil: ["朧月", "輪が消える", "輪が途中で消える　◆　音と動きで見切れ"],
+  rush: ["迅雷", "輪が急加速", "輪が急に速まる　◆　引きつけて入力"],
+};
+function rollMix() {
+  if (!night || Math.random() >= (abyss() ? 0.5 : 0.25)) return null;
+  const rules = ["dodge", "parry", ["", "dodge", "parry"][Math.floor(Math.random() * 3)]];
+  for (let i = 2; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rules[i], rules[j]] = [rules[j], rules[i]];
+  }
+  return rules;
+}
+function rollElusive() {
+  if (!night || Math.random() >= (abyss() ? 0.2 : 0.1)) return null;
+  return Math.random() < 0.5 ? "veil" : "rush";
+}
+const mixActive = () =>
+  !!mixed && !danger() && !sweep() && !swarm && hitCount() > 1;
+// The rule for one hit: "dodge", "parry" or "" when both work.
+const hitRule = (j) =>
+  mixActive() ? mixed[j] : parryOnly() ? "parry" : fierce() ? "dodge" : "";
+const ruleMarks = { dodge: "橙Q", parry: "紫E", "": "白" };
 function rollUnavoidable() {
-  return Math.random() < (awakened ? 0.25 : night ? 0.2 : 0.15);
+  const rate = night
+    ? (abyss() ? 0.35 : 0.25) + (awakened ? 0.05 : 0)
+    : awakened
+      ? 0.25
+      : 0.15;
+  return Math.random() < rate;
 }
 function forecast() {
   const previous = unavoidable;
-  unavoidable = null;
+  unavoidable = mixed = elusive = null;
   if (gald() ? t === 1 :
     t > 0 && !previous && !danger() && !sweep() && !swarm && rollUnavoidable()) {
     unavoidable = sureMoves[duel() ? (wolfPlayer() ? "raven" : "wolf") : encounter];
+    guardedTurn = drainTurn = fierceTurn = false;
+    rhythm = null;
+    return;
+  }
+  if (t > 0 && !gald() && !danger() && !sweep() && !swarm)
+    elusive = rollElusive();
+  if (elusive) {
     guardedTurn = drainTurn = fierceTurn = false;
     rhythm = null;
     return;
@@ -614,6 +815,7 @@ function forecast() {
       : swarm
         ? false
         : ["dodge", "parry", false, false][t % 4];
+    if (vampire() && !swarm && plannedHits() > 1) mixed = rollMix();
     return;
   }
   fierceTurn = rollFierce();
@@ -621,23 +823,27 @@ function forecast() {
   guardedTurn = stagger < 100 && !danger() && !sweep() && rollGuard();
   drainTurn =
     !danger() && !sweep() && !fierceTurn && !guardedTurn && rollDrain();
+  if (!danger() && !sweep() && plannedHits() > 1) mixed = rollMix();
+  if (mixed) fierceTurn = drainTurn = false;
 }
 function rollFierce() {
   const roll = Math.random();
   return roll < 0.2 ? "dodge" : roll < 0.35 ? "parry" : false;
 }
 function rollFeint() {
-  return !gald() && !vampire() && currentRank() >= 20 && Math.random() < 0.1;
+  return !gald() && !vampire() && enemyRank() >= 20 &&
+    Math.random() < (abyss() ? 0.2 : night ? 0.15 : 0.1);
 }
 function rollCounter() {
-  return !gald() && !vampire() && currentRank() >= 40 && Math.random() < 0.05;
+  return !gald() && !vampire() && enemyRank() >= 40 && Math.random() < 0.05;
 }
 const parryOnly = () => fierce() && fierceTurn === "parry";
 function rollCritical() {
   return Math.random() < 0.15;
 }
 const fierce = () => fierceTurn && !danger() && !sweep() && hitCount() > 0;
-const criticalDamage = (n, critical) => (critical ? Math.round(n * 1.5) : n);
+const criticalDamage = (n, critical) =>
+  critical ? Math.round(n * (critical === true ? 1.5 : critical)) : n;
 const danger = () => !gald() && !swarm && t % 4 === 3 && !brokenPart(0);
 const chains = {
   "1-0": ["返し拳", 12],
@@ -666,6 +872,7 @@ const spirit = () => (wolfPlayer() ? "魔角" : "黒翼");
 
 const chainPower = (i) => linkFor(i)?.[1] || 0;
 const moveName = () => unavoidable ? unavoidable[0] :
+  elusive ? elusiveMoves[elusive][0] :
   gald()
     ? ["岩拳", brokenPart(0) ? "岩拳" : "熔岩吐息", "地砕", "崩落"][t % 4]
     : vampire()
@@ -718,7 +925,7 @@ function eclipseDamage(successes) {
 }
 let heat = 0;
 const heatBonus = () => Math.round(heat * 0.4);
-const heatRisk = () => Math.round(heat * 0.3);
+const heatRisk = () => Math.round(heat * (treasure("heart") ? 0.15 : 0.3));
 const heatDamage = (n) => Math.round((n * (100 + heatBonus())) / 100);
 function setHeat(next) {
   const old = heat;
@@ -741,7 +948,7 @@ function setHeat(next) {
 function judgeHeat(success) {
   setHeat(heat + (success ? 15 : -20));
 }
-const amplified = (n) => (stagger === 100 ? Math.round(n * 1.5) : n);
+const amplified = (n) => (stagger === 100 ? Math.round(n * breakRate()) : n);
 function enemyDamage(base, critical = false, counter = false) {
   return heatDamage(
     guardedDamage(criticalDamage(counter ? base : amplified(base), critical)),
@@ -845,7 +1052,7 @@ rushButton.onclick = async () => {
     rushTap = () => {
       if (count >= 8 || !life) return;
       const amount = Math.min(life, power * (count === 7 ? 3 : 1));
-      life -= amount;
+      wound(amount);
       total += amount;
       count++;
       if (count === 4) {
@@ -885,7 +1092,7 @@ rushButton.onclick = async () => {
   if (w && !awakened && life <= max[w] / 2) await awaken();
   delete main.dataset.view;
   busy = false;
-  draw("ラッシュ終了　◆　次の攻撃 ×1.5");
+  draw("ラッシュ終了　◆　" + breakLabel());
 };
 flurry.onclick = () => rushTap?.();
 function updateCombatPanel() {
@@ -908,7 +1115,9 @@ function updateCombatPanel() {
   const hint = wolfPlayer()
     ? { 1: "速突きでHP＋12", 2: "乱舞 ＋25", 5: "魔角三連斬 ＋30" }[previousSkill]
     : ["黒羽斬 ＋18", "攻撃でHP＋12", "月蝕 ＋25"][previousSkill];
-  $("#chainHint").textContent = hint ? "連携　" + hint : "";
+  $("#chainHint").textContent = [hint && "連携　" + hint, focused && "刹那　会心確定"]
+    .filter(Boolean)
+    .join("　");
   drawRavenStagger();
   const perfect = unavoidable && !interrupted;
   $("#guardName").textContent = perfect ? "完全防御" : "防御";
@@ -919,7 +1128,7 @@ function updateCombatPanel() {
   $("#breakFill").style.width = stagger + "%";
   $("#breakLabel").textContent =
     stagger === 100
-      ? "BREAK  ×1.5"
+      ? "BREAK  ×" + breakRate()
       : "BREAK  " +
         stagger +
         " / 100" +
@@ -1076,12 +1285,13 @@ async function strike(
   special = false,
   counter = false,
   motion,
-  critical = rollCritical(),
+  critical = counter ? rollCritical() : ownCritical(),
 ) {
   const boosted = !counter && stagger === 100;
   const amount = enemyDamage(base, critical, counter);
   await hit(hero, enemy, amount, special, motion, critical);
-  life = Math.max(0, life - amount);
+  if (!counter) focused = false;
+  wound(amount);
   await resolveStrike(pressure, boosted, counter, critical);
 }
 
@@ -1095,7 +1305,7 @@ async function multiSlash() {
   const labels = wolf ? ["一ノ角", "二ノ角", "三ノ角"] : ["一ノ太刀", "二ノ太刀"];
   const base = skillDamage(2) + chainPower(2) + (wings ? 30 : 0);
   const boosted = stagger === 100;
-  const critical = rollCritical();
+  const critical = ownCritical();
   let pressure = 0;
   let damage, extra;
   for (const [index, motion] of motions.entries()) {
@@ -1127,7 +1337,8 @@ async function multiSlash() {
     } else {
       const amount = share(damage) + (success ? share(extra) : 0);
       await hit(hero, enemy, amount, last, motion, critical);
-      life = Math.max(0, life - amount);
+      focused = false;
+      wound(amount);
       pressure += (breakPower(2) + (success ? 8 : 0)) / (wolf && !opener ? 4 : 2);
       draw(name + "　◆　" + label);
     }
@@ -1154,7 +1365,7 @@ async function resolveStrike(pressure, boosted, counter, critical) {
     !boosted &&
     applyPressure(pressure + (brokenPart(1) && !counter ? 15 : 0))
   ) {
-    draw("体勢崩壊！ 次の攻撃は威力1.5倍");
+    draw("体勢崩壊！ " + breakLabel());
     announce("BREAK");
     spark(enemy, "#7af7ff");
     shatter();
@@ -1397,7 +1608,7 @@ function shootBat(i) {
     interrupted = applyPressure(200);
     announce("本体命中　BREAK");
     shatter();
-    draw("強制ブレイク　◆　次の攻撃 ×1.5");
+    draw("強制ブレイク　◆　" + breakLabel());
   } else {
     swarm.ids = swarm.ids.filter((id) => id !== i);
     renderSwarm();
@@ -1569,7 +1780,7 @@ async function fire(i) {
   partHits[i]++;
   if (i === 0) {
     const amount = shotDamage();
-    life = Math.max(0, life - amount);
+    wound(amount);
     effect(enemy, "−" + amount, "#ffda8b");
     message = "頭部命中　" + amount + " ダメージ";
   } else if (i === 1) {
@@ -1636,6 +1847,7 @@ function hitCount() {
   return unavoidable ? 1 : plannedHits() - Number(enemyGuarding());
 }
 function plannedHits() {
+  if (elusive) return 1;
   if (gald()) return t % 4 === 3 ? 3 : 1;
   if (vampire())
     return swarm
@@ -1655,6 +1867,13 @@ function plannedHits() {
           : 2
         : 1;
 }
+// Each step shows its tempo, its rule, or both.
+const chainSteps = (count) =>
+  Array.from(
+    { length: count },
+    (_, j) =>
+      (comboActive() ? rhythm[j] : "") + (mixActive() ? ruleMarks[mixed[j]] : ""),
+  );
 function draw(msg) {
   hits = hitCount();
   damage = (
@@ -1683,7 +1902,7 @@ function draw(msg) {
     damage = base + (night ? extra : 0) + (awakened ? night ? 16 : 10 : 0)
       + (vampire() ? thirst * 3 : 0);
   }
-  damage += (gald() ? 1 : 3) * (currentRank() - 1);
+  damage += (gald() ? 1 : 3) * (enemyRank() - 1);
   if (sovereign) damage = Math.round(damage * 1.25);
   if (rare) damage = Math.round((damage * rare.power) / 100);
   if (brokenPart(2)) damage = Math.round(damage * 0.75);
@@ -1707,11 +1926,14 @@ function draw(msg) {
       ? "射撃　MP不足"
       : "◎ 精密射撃 F ・ MP 1";
   $("#wave").textContent =
-    (night ? "血月  0" : "BATTLE  0") +
+    (night ? modeName() + "  0" : "BATTLE  0") +
     (roundIndex() + 1) +
     " / 0" +
     route.length;
-  $("#turn").textContent = "TURN  " + String(t + 1).padStart(2, "0");
+  $("#turn").textContent =
+    "TURN  " +
+    String(t + 1).padStart(2, "0") +
+    treasureMarks();
   $("#nameplate").textContent =
     (sovereign ? "♛ 覇王種 " : rare ? "✦ " + rare.name + " " : "") +
     (awakened ? "覚醒 " : "") +
@@ -1756,6 +1978,10 @@ function draw(msg) {
     else if (!fierce())
       $("#intent").textContent = "次撃　" + hits + "回　合計 " + damage;
   }
+  if (elusive)
+    $("#intent").textContent =
+      "◇ " + moveName() + " " + damage + "　" + elusiveMoves[elusive][1];
+  main.classList.toggle("elusive", !!elusive && !interrupted);
   main.classList.toggle("draining", draining());
   if (draining())
     $("#intent").textContent =
@@ -1767,11 +1993,12 @@ function draw(msg) {
   if (unavoidable) $("#intent").textContent = "◆ 必中 " + moveName() + " " + damage + "　完全防御可能";
   if (interrupted) $("#intent").textContent = "行動阻止";
   const pattern = $("#rhythm");
-  pattern.hidden = !comboActive() || interrupted;
+  pattern.hidden = (!comboActive() && !mixActive()) || interrupted;
   if (!pattern.hidden)
     pattern.textContent =
-      (hits === 2 ? "変速二連　" : "変速三連　") +
-      [...rhythm.slice(0, hits)].join(" › ");
+      mixActive()
+        ? "混成　" + chainSteps(hits).join("›")
+        : (hits === 2 ? "変速二連　" : "変速三連　") + chainSteps(hits).join(" › ");
   $("#trait").hidden = !gald() && !vampire();
   $("#trait").textContent = gald()
     ? armorBroken
@@ -1825,6 +2052,9 @@ function start(stage) {
   $("#scope").classList.remove("batMode");
   main.classList.toggle("boss", round === 1);
   main.classList.toggle("night", night);
+  main.classList.toggle("abyss", abyss());
+  revived = focused = false;
+  absorbed = 0;
   displayRank();
   gearLabels();
   resetShot();
@@ -1836,14 +2066,14 @@ function start(stage) {
   main.style.setProperty("--rareHue", rare?.color ?? "transparent");
   if (openingRound) wings = feathers = 0;
   rushed = false;
-  stagger = gald() && currentRank() === 1 ? 25 : 0;
+  stagger = gald() && enemyRank() === 1 ? 25 : 0;
   ravenStagger = 0;
   awakened = false;
   main.classList.remove("awakened", "broken");
-  max[0] = (night ? 380 : 180) + 40 * (currentRank() - 1);
-  if (gald()) max[0] = (night ? 190 : 105) + 20 * (currentRank() - 1);
-  if (vampire()) max[0] = (night ? 470 : 255) + 52 * (currentRank() - 1);
-  max[1] = (night ? 635 : 345) + 70 * (currentRank() - 1);
+  max[0] = (night ? 380 : 180) + 40 * (enemyRank() - 1);
+  if (gald()) max[0] = (night ? 190 : 105) + 20 * (enemyRank() - 1);
+  if (vampire()) max[0] = (night ? 470 : 255) + 52 * (enemyRank() - 1);
+  max[1] = (night ? 635 : 345) + 70 * (enemyRank() - 1);
   previousSkill = null;
   partHits = [0, 0, 0];
   w = round;
@@ -1983,11 +2213,14 @@ function start(stage) {
     ],
     650,
   );
+  if (treasure("heart")) setHeat(treasure("heart"));
   draw(
     gald()
       ? lowName() + "で装甲を砕こう　◆　ブレイク蓄積1.5倍"
       : vampire()
         ? "吸血に注意　◆　分裂したら精密射撃"
+        : abyss()
+          ? "冥月　◆　血月をも超える闇。秘宝を頼りに生き延びろ。"
         : night
           ? "血月　◆　強攻撃も連撃になる。最後まで気を抜くな。"
           : "コマンドを選択してください",
@@ -3029,6 +3262,7 @@ function timing(
   canJump = false,
   mode = "",
   feint = false,
+  trick = "",
 ) {
   // Judge the ring the player actually saw, even if rendering briefly stalls.
   let previous = performance.now(),
@@ -3064,6 +3298,7 @@ function timing(
     $("#hint").textContent = "回避・パリィ不可　◆　赤い輪で反転！";
   if (mode === "parry") $("#hint").textContent = "回避不可　◆　パリィ E のみ";
   if (mode === "dodge") $("#hint").textContent = "パリィ不可　◆　回避 Q のみ";
+  if (trick) $("#hint").textContent = elusiveMoves[trick][2];
   if (mode === "guard") $("#hint").textContent = "輪が重なったら完全防御！　失敗時も80%軽減";
   if (mode === "pulse") $("#hint").textContent = $("#log").textContent;
   return new Promise((resolve) => {
@@ -3072,6 +3307,7 @@ function timing(
       cancelAnimationFrame(frame);
       input = null;
       response.hidden = true;
+      ring.classList.remove("veiled");
       main.classList.remove("sweeping");
       // The ultimate spends the heat it started with. Never change the cost mid-animation.
       if (mode !== "pulse") judgeHeat(allowed.includes(result));
@@ -3106,7 +3342,9 @@ function timing(
     };
     function tick() {
       const now = performance.now();
-      remaining -= Math.min(48, now - previous) / assist;
+      // 迅雷 hangs back, then closes at 1.7 times the speed, so its windows are shorter too.
+      const pace = trick === "rush" ? (remaining > 520 ? 0.75 : 1.7) : 1;
+      remaining -= (Math.min(48, now - previous) * pace) / assist;
       previous = now;
       // Pull the wind-up and the ring back together before the valid input window.
       if (feint && remaining <= 340) {
@@ -3117,10 +3355,13 @@ function timing(
       }
       if (windup) windup.currentTime = Math.min(duration, duration - remaining);
       ring.style.setProperty("--size", Math.max(0.4, 1 + remaining * 0.00063));
-      ring.classList.toggle("ready", Math.abs(remaining) <= windowMs);
+      const veiled = trick === "veil" && remaining <= 430;
+      ring.classList.toggle("veiled", veiled);
+      ring.classList.toggle("ready", !veiled && Math.abs(remaining) <= windowMs);
       if (!attack && remaining < 180) enemy.classList.add("swing");
-      const cue =
-        remaining > windowMs
+      const cue = veiled
+        ? "？"
+        : remaining > windowMs
           ? "構え"
           : remaining >= -windowMs
             ? "今！"
@@ -3136,7 +3377,7 @@ function timing(
                     ? "パリィ"
                     : "回避";
       if (ring.textContent !== cue) ring.textContent = cue;
-      ring.style.color = remaining > windowMs ? "white" : "#ffd979";
+      ring.style.color = veiled || remaining > windowMs ? "white" : "#ffd979";
       if (remaining < windowMs && !ring.dataset.cue) {
         if (mode === "pulse") tone(480, 480, 0.075, 0.07);
         else tone(1080, 880, 0.16);
@@ -3257,36 +3498,48 @@ async function end(win) {
   const cleared = win && !next,
     rankUp = cleared && route === fullRoute;
   if (rankUp) {
-    progress[night ? "nightRank" : "rank"]++;
-    progress.fullWins++;
+    progress[modes[mode()][1]]++;
+    if (!abyss()) progress.fullWins++;
     save();
+    const unlocked = currentRank() === 31;
+    if (unlocked && mode() === 1) notice("🌑 最高難度「冥月」解放");
+    if (unlocked && abyss()) notice("🌑 秘宝の2枠目を解放");
     $("dialog p").textContent =
       "RANK " +
       (currentRank() - 1) +
       " → " +
       currentRank() +
-      "　＋4 pt";
+      (!abyss()
+        ? "　＋4 pt"
+        : treasureDue() || !rollTreasures().length
+          ? ""
+          : "　秘宝はランク" + Math.ceil(currentRank() / 5) * 5 + "の制覇で");
   } else if (cleared)
     $("dialog p").textContent = "2連戦ではランクは上がりません。";
   $("#upgrade").textContent = "能力強化　残り " + points() + " pt";
-  $("#upgrade").hidden = !(rankUp || (cleared && points() > 0));
+  $("#upgrade").hidden = !((rankUp && !abyss()) || (cleared && points() > 0));
   $("#hard").hidden = next || (!win && !night);
-  $("#hard").textContent = night
-    ? "通常戦に戻る（ランク " + progress.rank + "）"
-    : "高難度「血月」に挑む（ランク " + progress.nightRank + "）";
+  const other = [1, win && abyssUnlocked() ? 2 : 0, 1][mode()];
+  $("#hard").textContent =
+    (other > mode()
+      ? ["", "高難度", "最高難度"][other] + "「" + modes[other][0] + "」に挑む"
+      : modes[other][0] + "に戻る") +
+    "（ランク " +
+    rankOf(other) +
+    "）";
   $("#hard").onclick = () => {
-    night = !night;
+    setMode(other);
     $("#again").click();
   };
   $("#again").textContent = next
     ? "次の戦いへ"
     : night
-      ? "血月で再戦"
+      ? modeName() + "で再戦"
       : "最初から再戦";
   if (rankUp)
     $("#again").textContent =
-      "ランク " + currentRank() + " へ" + (night ? "（血月）" : "");
-  if (night && win && !next) $("h1").textContent = "血月　踏破";
+      "ランク " + currentRank() + " へ" + (night ? "（" + modeName() + "）" : "");
+  if (night && win && !next) $("h1").textContent = modeName() + "　踏破";
   $("#again").onclick = () => {
     modal.close();
 
@@ -3301,7 +3554,7 @@ async function end(win) {
     showTitle();
   };
   learn(win);
-  rewards(win && (duel() || w === 1));
+  rewards(win && (duel() || w === 1), rankUp && abyss() && treasureDue());
   modal.showModal();
   modal.scrollTop = 0;
   if (!reducedMotion.matches)
@@ -3499,7 +3752,8 @@ async function eclipse() {
     await wait(460);
     delete response.dataset.judgment;
   }
-  const critical = rollCritical();
+  const critical = ownCritical();
+  focused = false;
   const damage = ultimateDamage(success, critical, twin);
   if (success === 3) stats.perfectMoon = true;
   response.dataset.judgment = "summary";
@@ -3533,7 +3787,7 @@ async function eclipse() {
     draw(twinName + "　総ダメージ " + damage.total);
     await wait(620);
   }
-  life = Math.max(0, life - damage.total);
+  wound(damage.total);
   await resolveStrike(wolfPlayer() ? 25 + 10 * success : 16 + 3 * success,
     boosted, false, critical);
   setHeat(0);
@@ -3710,15 +3964,20 @@ async function act(i) {
     forecast();
   }
   resetShot();
+  absorbed = 0;
   busy = false;
   const upcoming = hitCount();
   draw(
     unavoidable ? "回避・パリィ不可！　防御（2）→ 輪に合わせて完全防御" : swarm
       ? "精密射撃で赤い瞳と金の首飾りを狙え！"
       : stagger === 100
-        ? (skipped ? "敵の行動を阻止！　" : "") + "次の攻撃 ×1.5"
+        ? (skipped ? "敵の行動を阻止！　" : "") + breakLabel()
         : danger()
           ? "赤い大技！　反転 R で迎撃、または防御で軽減"
+          : elusive
+            ? moveName() + "！　" + elusiveMoves[elusive][2]
+          : mixActive()
+            ? "混成連撃！　橙は回避 Q、紫はパリィ E"
           : fierce()
             ? parryOnly()
               ? "紫の攻撃は回避不可！　E でパリィ"
@@ -3767,10 +4026,16 @@ async function perfectGuard(oldHeat) {
     "　奥義 +" + (charge - oldCharge));
   await wait(800);
   hero.classList.remove("barrier");
+  const riposte = treasure("gauntlet");
+  if (!riposte) return;
+  announce("報復");
+  await strike(Math.round(skillDamage(2) * riposte), 0, false, true);
+  draw("報復の篭手　◆　完全防御から反撃！");
 }
 async function enemyTurn(guarding, counter = false) {
   main.dataset.view = "defend";
-  let chain = 0;
+  let chain = 0,
+    enduring = false;
   const count = counter ? 1 : hits;
 
   if (count === 0) {
@@ -3780,11 +4045,16 @@ async function enemyTurn(guarding, counter = false) {
     return;
   }
   const pattern = !counter && comboActive() ? rhythm.slice(0, count) : null;
+  const varied = !counter && mixActive();
+  // Fixed now, because a counter in the middle can change the forecast's conditions.
+  const rules = Array.from({ length: count }, (_, j) => (counter ? "" : hitRule(j)));
+  const steps = pattern || varied ? chainSteps(count) : null;
   if (counter) {
     announce("COUNTER");
     tone(180, 780, 0.28, 0.2, "triangle");
     spark(enemy, "#ff467a");
   }
+  if (elusive || (!counter && mixActive())) announce(elusive ? moveName() : "混成連撃");
   if (fierce()) {
     announce(parryOnly() ? "回避不可" : "パリィ不可");
     tone(260, 77, 0.43, 0.22, "triangle");
@@ -3807,14 +4077,24 @@ async function enemyTurn(guarding, counter = false) {
       draw("命中で敵の体勢回復　◆　回避・パリィで阻止");
     }
     response.classList.toggle("drainHit", drainHit);
+    if (varied) {
+      main.classList.toggle("fierce", !!rules[j]);
+      main.classList.toggle("parryOnly", rules[j] === "parry");
+    }
     const beat = pattern && beats[pattern[j]];
-    if (beat) {
+    if (steps) {
       $("#rhythm").textContent =
         "第" +
         (j + 1) +
         "撃　" +
-        [...pattern].map((x, k) => (k === j ? "【" + x + "】" : x)).join(" ");
-      tone(pattern[j] === "溜" ? 170 : 440, 110, 0.18, 0.075, "triangle");
+        steps.map((x, k) => (k === j ? "【" + x + "】" : x)).join(" ");
+      tone(
+        pattern?.[j] === "溜" || rules[j] === "parry" ? 170 : 440,
+        110,
+        0.18,
+        0.075,
+        "triangle",
+      );
     }
     await wait(!j ? 570 : beat ? beat.gap : 270);
     const duration = counter
@@ -3863,8 +4143,9 @@ async function enemyTurn(guarding, counter = false) {
         duration,
         windup,
         sweep() && j === count - 1,
-        danger() ? "reversal" : parryOnly() ? "parry" : fierce() ? "dodge" : "",
-        !counter && j === 0 && !danger() && !sweep() && rollFeint(),
+        danger() ? "reversal" : rules[j],
+        !counter && !elusive && (j === 0 || night) && !danger() && !sweep() && rollFeint(),
+        counter ? "" : (elusive ?? ""),
       );
     }
     response.classList.remove("drainHit");
@@ -3926,6 +4207,7 @@ async function enemyTurn(guarding, counter = false) {
       if (exact) {
         mp = Math.min(5, mp + 1);
         spark(hero, "#97f9ee");
+        if (treasure("clock")) focused = true;
         tone(720, 1250, 0.31);
       }
       announce(exact ? "JUST DODGE" : "DODGE");
@@ -3943,7 +4225,7 @@ async function enemyTurn(guarding, counter = false) {
       chain = 0;
       if (result === "early") announce("早すぎる");
       else if (result === "wrong")
-        announce(parryOnly() ? "回避不可！" : "パリィ不可！");
+        announce(rules[j] === "parry" ? "回避不可！" : "パリィ不可！");
       else announce(guarding ? "GUARD" : "被弾");
       if (gald() && unavoidable) stats.quakeHit = true;
       const raw = counter
@@ -3967,8 +4249,23 @@ async function enemyTurn(guarding, counter = false) {
       }
       await hit(enemy, hero, n);
       if (vampire() && n > 0) siphon(n);
-      stats.taken += Math.min(n, hp);
-      hp = Math.max(0, hp - n);
+      const endured = n >= hp && (enduring || (!revived && !!treasure("phoenix")));
+      const lost = endured ? hp - 1 : Math.min(n, hp);
+      stats.taken += lost;
+      hp -= lost;
+      if (endured && !enduring) {
+        // The rest of this chain cannot kill either.
+        revived = enduring = true;
+        const heal = Math.min(
+          value(0) - hp,
+          Math.ceil((value(0) * treasure("phoenix")) / 100),
+        );
+        hp += heal;
+        announce("不死鳥の羽根");
+        spark(hero, "#ffb45e");
+        tone(330, 990, 0.7, 0.2, "triangle");
+        if (heal) effect(hero, "+" + heal, "#ffcf87");
+      }
       if (drainHit && n > 0 && hp)
         recoverEnemy(rare?.id === "shade" ? 35 : 25, "吸勢斬");
       draw(
@@ -4199,10 +4496,10 @@ $("#route").onclick = () => {
 };
 routeLabel();
 function difficultyLabel() {
-  $("#difficulty").textContent = night ? "血月　⇄" : "通常戦　⇄";
+  $("#difficulty").textContent = modeName() + "　⇄";
 }
 $("#difficulty").onclick = () => {
-  night = !night;
+  setMode((mode() + 1) % openModes().length);
   difficultyLabel();
   displayRank();
 };
