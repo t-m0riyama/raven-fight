@@ -357,6 +357,25 @@ function relicPower(i, level, gold) {
       : relics[i][3] * level;
   return Math.ceil(power * (gold ? 1.5 : 1));
 }
+// Only the equipped ring grants post-cap effects. Mastery keeps the flat bonus.
+function ringEffects(level = progress.equip === 3 ? progress.relics[3] : 0,
+  gold = progress.gold[3]) {
+  return {
+    damage: Math.ceil(Math.max(0, level - 8) * 5 * (gold ? 1.5 : 1)),
+    mp: level >= 15 ? 1 : 0,
+    heat: level >= 20 ? 10 : 0,
+    rush: level >= 25 ? 20 : 0,
+  };
+}
+function ringDescription(level, gold) {
+  const { damage, mp, heat, rush } = ringEffects(level, gold);
+  if (!damage) return "<br>Lv.9で破砕衝撃を解放";
+  const effects = ["破砕衝撃 " + damage];
+  if (mp) effects.push("MP＋" + mp);
+  if (heat) effects.push("ヒート＋" + heat);
+  if (rush) effects.push("ラッシュ＋" + rush + "％");
+  return "<br>" + effects.map(text => "<span>" + text + "</span>").join("　");
+}
 const owned = progress.relics;
 progress.relics = relics.map((_, i) =>
   Number.isSafeInteger(owned?.[i]) && owned[i] > 0 ? owned[i] : 0,
@@ -531,12 +550,13 @@ function gearCard(i, reward) {
     level +
     "<br><em>" +
     description +
-    " ＋" +
-    relicPower(i, level, gold) +
+    " <span>＋" +
+    relicPower(i, level, gold) + "</span>" +
     "　" +
     (progress.mastery[i] === 3
       ? "習得済"
       : "習熟 " + progress.mastery[i] + "/3") +
+    (i === 3 ? ringDescription(level, gold) : "") +
     "</em></span>";
   b.onclick = () => {
     progress.gold[i] = gold;
@@ -617,6 +637,19 @@ function applyPressure(base) {
     tone(118, 25, 1, 0.36);
   }
   if (swarm) disperse();
+  const ring = ringEffects();
+  if (ring.damage) {
+    const amount = Math.min(life, ring.damage);
+    wound(amount);
+    mp = Math.min(5, mp + ring.mp);
+    if (ring.heat) setHeat(heat + ring.heat);
+    const burst = document.createElement("div");
+    burst.className = "ringBurst";
+    burst.textContent = "破砕衝撃　−" + amount;
+    main.append(burst);
+    burst.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }],
+      950).onfinish = () => burst.remove();
+  }
   return true;
 }
 function steadyRaven(amount) {
@@ -1041,8 +1074,10 @@ wingButton.onclick = () => {
   updateMusic();
 };
 // Seven regular hits and a triple-strength finisher. Scale with either build.
-const rushPower = () =>
-  heatDamage(Math.ceil(Math.max(skillDamage(1) / 5, skillDamage(2) / 14)));
+const rushPower = () => {
+  const base = heatDamage(Math.ceil(Math.max(skillDamage(1) / 5, skillDamage(2) / 14)));
+  return Math.round(base * (100 + ringEffects().rush) / 100);
+};
 rushButton.onclick = async () => {
   if (busy || rushed || stagger !== 100) return;
   busy = rushed = true;
@@ -1494,6 +1529,10 @@ async function resolveStrike(pressure, boosted, counter, critical) {
     !boosted &&
     applyPressure(pressure + (brokenPart(1) && !counter ? 15 : 0))
   ) {
+    if (!life) {
+      draw("破砕衝撃で撃破！");
+      return finishingBlow();
+    }
     draw("体勢崩壊！ " + breakLabel());
     announce("BREAK");
     spark(enemy, "#7af7ff");
@@ -1736,7 +1775,7 @@ function batSight() {
   );
   scope.showModal();
 }
-function shootBat(i) {
+async function shootBat(i) {
   if (
     !scope.open ||
     !swarm ||
@@ -1761,6 +1800,13 @@ function shootBat(i) {
   if (i === swarm.core) {
     stats.batShot = true;
     interrupted = applyPressure(200);
+    if (!life) {
+      busy = true;
+      stats.turns++;
+      draw("破砕衝撃で撃破！");
+      await finishingBlow();
+      return end(true);
+    }
     announce("本体命中　BREAK");
     shatter();
     draw("強制ブレイク　◆　" + breakLabel());
@@ -4055,9 +4101,9 @@ async function eclipse() {
     await wait(620);
   }
   wound(damage.total);
+  setHeat(0);
   await resolveStrike(wolfPlayer() ? 25 + 10 * success : 16 + 3 * success,
     boosted, false, critical);
-  setHeat(0);
   $("#pulseName").textContent = wolfPlayer() ? "断罪乱舞" : "月蝕";
   main.classList.remove("eclipse", "twinCast");
 }
@@ -4397,6 +4443,7 @@ async function perfectGuard(oldHeat) {
     "　奥義 +" + (charge - oldCharge));
   await wait(800);
   hero.classList.remove("barrier");
+  if (!life) return finishingBlow();
   const riposte = treasure("gauntlet");
   if (!riposte) return;
   announce("報復");
