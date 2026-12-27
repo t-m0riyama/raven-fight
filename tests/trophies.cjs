@@ -35,7 +35,12 @@ const { pathToFileURL } = require("node:url");
     await p.tap("#begin");
     await p.evaluate(() => end(true));
     await p.tap("#again");
-    await p.evaluate(() => end(true));
+    // Only the four-battle route raises the rank.
+    await p.evaluate(async () => {
+      route = fullRoute;
+      await end(true);
+      route = shortRoute;
+    });
     assert.match(await p.innerText("#earned"), /ウォルフ解放/);
     await p.tap("#home");
     await p.tap("#trophies");
@@ -150,6 +155,7 @@ const { pathToFileURL } = require("node:url");
     assert.deepEqual(await p.evaluate(() => heavyHits), [0, 1, 2, 3]);
     await p.evaluate(() => {
       progress.rank = 19;
+      route = fullRoute;
       return end(true);
     });
     assert.match(await p.innerText("#earned"), /RANK 20/);

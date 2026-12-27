@@ -3181,18 +3181,22 @@ main.parryOnly[data-view="defend"] #result {
   color: #baffd7;
   box-shadow: 0 0 13px #61ffac55;
 }
-#route {
+#modes {
   position: absolute;
   left: 2%;
   top: calc(3% + 46px);
   z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+#modes button {
   padding: 7px 14px;
   border: 1px solid #bb965d;
   background: #10151ffa;
   color: #f8dfaa;
   font-size: 14px;
 }
-main:not(.opening) #route {
+main:not(.opening) #modes {
   display: none;
 }
 #trait {

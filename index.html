@@ -3188,18 +3188,22 @@ main.parryOnly[data-view="defend"] #result {
   color: #baffd7;
   box-shadow: 0 0 13px #61ffac55;
 }
-#route {
+#modes {
   position: absolute;
   left: 2%;
   top: calc(3% + 46px);
   z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+#modes button {
   padding: 7px 14px;
   border: 1px solid #bb965d;
   background: #10151ffa;
   color: #f8dfaa;
   font-size: 14px;
 }
-main:not(.opening) #route {
+main:not(.opening) #modes {
   display: none;
 }
 #trait {
@@ -3994,7 +3998,7 @@ main.twinCast #world {
   </head>
   <body>
     <main class="opening">
-      <button id="trophies" disabled>♜ トロフィー</button><button id="route"></button><div id="titleScreen">
+      <button id="trophies" disabled>♜ トロフィー</button><div id="modes"><button id="route"></button><button id="difficulty"></button></div><div id="titleScreen">
         <div class="sigil" aria-hidden="true">✦</div>
         <div role="heading" aria-level="1" class="wordmark">RAVEN <span>FIGHT</span></div>
         <div class="subtitle">月蝕の橋</div>
@@ -4170,7 +4174,7 @@ main.twinCast #world {
       <p><b>月蝕の3連撃</b><br>「今！」に合わせてSpaceか月蝕ボタンを1回ずつ入力。必中。成功ごとに強化後の黒羽斬の威力の30％を加算（最低＋30）。成功は斬撃音、早押しは低い音が2回、遅れは下がる音。</p>
       <p><b>瀕死の技変化</b><br>HP30％以下でMP1の技がレイブンは「吸命斬」、ウォルフは「贖罪斬」に変化。命中で最大HPの20％を回復。従来の連携も有効。</p>
       <p><b>紫の攻撃　回避不可</b><br>通常の敵行動の15％で発生。紫はパリィ E、橙は回避 Q。どちらも両ボタンが表示され、誤った方を押すと被弾します。</p>
-      <p><b>高ランクの敵</b><br>ランク20から通常の初撃に10％でフェイント。輪が戻ったら再び縮むまで待ちましょう。ランク40から通常の構えの敵に攻撃・MP技を当てると、5％で敵の手番前にカウンター。回避・パリィ可能。ブレイク中と奥義は安全です。</p>
+      <p><b>高ランクの敵</b><br>選択中の難易度のランクが20以上で通常の初撃に10％でフェイント。輪が戻ったら再び縮むまで待ちましょう。40以上で通常の構えの敵に攻撃・MP技を当てると、5％で敵の手番前にカウンター。回避・パリィ可能。ブレイク中と奥義は安全です。</p>
       <p><b>橙色の攻撃　パリィ不可</b><br>通常の敵行動の20％で発生。橙色の輪に合わせてQか回避ボタンで避けます。連撃中は全段パリィ不可。ジャスト回避も狙えます。</p>
       <p><b>クリティカル</b><br>通常攻撃、崩し突き、黒羽斬、月蝕、反撃は15％で威力1.5倍。金色のCRITICALとダメージが表示されます。ブレイクの倍率とも重なります。</p>
       <p><b>防御（2）と完全防御</b><br>防御中は反撃威力が1.5倍になり、覚醒の残り行動数を維持します。金色の必中攻撃は回避・パリィ不可。必中に防御を選ぶとMPの増減はありません。輪が重なる瞬間にSpaceか「完全防御」で被害を無効化し、敵のブレイク＋30、ヒート＋15、奥義ゲージ＋1。失敗時は被害80%減、ヒート−20。</p>
@@ -4179,7 +4183,7 @@ main.twinCast #world {
       <p><b>黒翼覚醒　W</b><br>追撃・パリィ・ジャスト回避・反転に合計4回成功すると発動可能。3行動の間、通常攻撃に半分の威力の追撃、黒羽斬に高速斬撃＋30、終ノ月蝕に＋45。射撃とラッシュは行動を消費しません。</p>
       <p><b>ブレイクラッシュ　X</b><br>ブレイク中に一度、Xまたはラッシュで開始。2.5秒間にSpaceかボタン連打で最大8撃（4撃目でMP＋1、8撃目は威力3倍と月蝕ゲージ＋1）。通常攻撃の1/5と黒羽斬の1/14の高い方を切り上げて1撃の威力にします。次の攻撃の1.5倍補正は残ります。</p>
       <p><b>変速三連</b><br>通常の敵行動の25％で発生。予告は左から順に、速は速攻、斬は通常、溜は構えてからの一撃です。橙色の連撃は全段回避で対処します。</p>
-      <p><b>覇王種</b><br>ランク10の倍数では両戦とも出現。HP＋40％、攻撃力＋25％、変速三連の確率は50％。勝利時は金翼装備から選べます。</p>
+      <p><b>覇王種</b><br>選択中の難易度のランクが10の倍数のとき、対人戦とモルグラン戦に出現。HP＋40％、攻撃力＋25％、変速三連の確率は50％。勝利時は金翼装備から選べます。</p>
       <p><b>敵の体勢回復</b><br>回避で12、防御態勢で攻撃を受けると1手に1回15、敵のブレイク蓄積が減少。ブレイク成立後は回復しません。緑の吸勢斬は命中時に25回復します。連撃では最終打だけが対象。回避かパリィで阻止できます。</p>
       <p><b>特別な希少種</b><br>氷晶（3％）は防御態勢45％、紅蓮（1％）は変速三連55％、幽冥（0.5％）は吸勢斬45％・回復35。討伐時に選んだ金翼装備はそれぞれLv.＋2、＋3、＋4。覇王種のランクでは出現しません。</p>
       <p><b>金翼の希少種</b><br>各戦8%で現れる金色の強敵。HP＋20%、威力＋15%。勝利報酬で選んだ装備は金翼になり、装備中は同レベルの通常品の1.5倍（端数切り上げ）。強化後も金翼は残ります。</p>
@@ -4190,7 +4194,7 @@ main.twinCast #world {
       <p><b>F　精密射撃</b><br>行動前に1回、MPを1使って発射。頭は通常攻撃の75%のダメージ、胴はブレイク＋35、腕は次撃を40%弱めます。射撃後も通常行動ができ、ブレイク倍率は消費しません。</p>
       <p><b>Space　跳躍反撃</b><br>3ターンごとの薙ぎ払い（連撃なら最後の一撃）に青い合図が出たら、輪が重なる瞬間に跳躍。成功すると通常攻撃と同じダメージで反撃し、ブレイク＋32。回避とパリィも選べます。</p>
       <p><b>レイブンのブレイク</b><br>単発被弾＋30、連撃は1撃＋20、薙ぎ払いと赤い大技は＋45。100に達した一撃の被ダメージが1.5倍になり、ゲージは0に戻ります。防御で−35、その手番の蓄積も無効。回避で−10、ジャスト回避・パリィ・跳躍・反転で−20。</p>
-      <p><b>敵のブレイク耐性</b><br>ランク4から1ランクごとに蓄積量が1％減少（最大25％）。破城の指輪は精密射撃から敵の手番終了まで最初の蓄積にのみ加算。通常品＋18、金翼＋27が上限です。</p>
+      <p><b>敵のブレイク耐性</b><br>選択中の難易度のランク4から1ランクごとに蓄積量が1％減少（最大25％）。破城の指輪は精密射撃から敵の手番終了まで最初の蓄積にのみ加算。通常品＋18、金翼＋27が上限です。</p>
       <p><b>ブレイク</b><br>通常攻撃で34、崩し突き（6・MP1）で50、黒羽斬で24、月蝕で16〜25（入力成功ごとに＋3）、パリィで28蓄積。追撃成功でさらに8。100で次の攻撃技が1.5倍。自分の攻撃で崩すと敵の手番を飛ばせます。パリィなどの反撃で崩すと連撃の残りを阻止します。</p>
       <p><b>連続パリィと覚醒</b><br>敵の連撃を全段パリィすると「黒翼返し」が発動。最後の反撃が3倍になります。ボスは残りHP半分以下で覚醒します。</p>
       <p><b>戦利品</b><br>勝利ごとに3択から1つ選んで装備。重複するとレベルが上がり、タイトルで付け替えられます。選ばずに進むと報酬を見送ります。</p>
@@ -4213,7 +4217,7 @@ main.twinCast #world {
         <br />
         追撃・回避・パリィ・跳躍の合計4回成功で解放。MP消費なし。3回の輪に合わせてSpaceか画面ボタンで入力し、入力に失敗しても必中。基本威力は能力・装備込みの黒羽斬＋42。成功回数とMPは次戦に引き継ぐ。
       </p>
-      <p><b>ランクと強化</b><br>4連勝でランク＋1、強化＋4ポイント。タイトルの切替で従来の2連戦（＋3ポイント）も選べます。獲得ポイントは結果画面かタイトルで使えます。</p>
+      <p><b>ランクと強化</b><br>ランクは通常戦と血月で別々に上がり、敵の強さは選択中の難易度のランクで決まります。4連戦を制覇すると、その難易度のランク＋1、強化＋4ポイント。2連戦ではランクもポイントも増えません。能力強化とポイントは両難易度で共通です。連戦数と難易度はタイトル左上で切り替えます。獲得ポイントは結果画面かタイトルで使えます。</p>
       <label>
         <input type="checkbox" id="assist" />
         タイミング判定をゆるくする
@@ -4221,7 +4225,7 @@ main.twinCast #world {
       <button id="resume">閉じる</button>
     </dialog>
     <dialog id="level" aria-labelledby="levelTitle">
-      <h2 id="levelTitle"></h2>
+      <h2 id="levelTitle">能力強化</h2>
       <p id="available"></p>
       <div id="attributes"></div>
       <p class="note">1ポイントで表示分上昇。未使用分は持ち越せます。確定後は変更できません。</p>
@@ -4295,26 +4299,35 @@ const attributes = [
   ["黒羽斬", 70, 5],
   ["パリィ反撃", 15, 2],
 ];
-let progress = { rank: 1, spent: [0, 0, 0, 0] };
+// `rank` belongs to the normal difficulty and `nightRank` to the blood moon.
+// Skill points and upgrades are shared by both.
+let progress = { rank: 1, nightRank: 1, spent: [0, 0, 0, 0] };
+const rankUps = ({ rank, nightRank = 1 }) => rank - 1 + (nightRank - 1);
 try {
   const saved = JSON.parse(localStorage.getItem(saveKey));
   if (
     saved &&
     Number.isSafeInteger(saved.rank) &&
     saved.rank >= 1 &&
+    Number.isSafeInteger(saved.nightRank ?? 1) &&
+    (saved.nightRank ?? 1) >= 1 &&
     Array.isArray(saved.spent) &&
     saved.spent.length === 4 &&
     saved.spent.every((x) => Number.isSafeInteger(x) && x >= 0) &&
     Number.isSafeInteger(saved.fullWins ?? 0) &&
     (saved.fullWins ?? 0) >= 0 &&
-    (saved.fullWins ?? 0) < saved.rank &&
+    (saved.fullWins ?? 0) <= rankUps(saved) &&
     saved.spent.reduce((a, b) => a + b, 0) <=
-      (saved.rank - 1) * 3 + (saved.fullWins ?? 0)
+      rankUps(saved) * 3 + (saved.fullWins ?? 0)
   )
     progress = saved;
 } catch {}
 
 progress.fullWins ??= 0;
+progress.nightRank ??= 1;
+const currentRank = () => (night ? progress.nightRank : progress.rank);
+// Wolf follows the higher rank, so changing difficulty never locks the character.
+const bestRank = () => Math.max(progress.rank, progress.nightRank);
 const trophies = [
   [
     "shell",
@@ -4370,9 +4383,13 @@ const trophies = [
 if (progress.legacyWolf === undefined)
   progress.legacyWolf =
     Array.isArray(progress.trophies) && progress.trophies.includes("bridge");
-const wolfUnlocked = () => progress.rank >= 10 || progress.legacyWolf;
-const milestones = () => Math.floor(progress.rank / 10);
-const milestoneName = (rank) =>
+const wolfUnlocked = () => bestRank() >= 10 || progress.legacyWolf;
+// Each difficulty has its own rank trophies, derived from its rank.
+const milestones = (rank) => Math.floor(rank / 10);
+const difficultyName = (blood) => (blood ? "血月" : "通常戦");
+const milestoneName = (rank, blood) =>
+  difficultyName(blood) +
+  "・" +
   (rank === 10
     ? "悪魔との契約"
     : rank % 100 === 0
@@ -4385,7 +4402,9 @@ const trophyVisible = ([id]) => id !== "twin" || wolfUnlocked();
 const trophyCount = () => {
   const visible = trophies.filter(trophyVisible);
   const won = visible.filter(([id]) => hasTrophy(id)).length;
-  return (won + milestones()) + "/" + (visible.length + milestones() + 1);
+  const reached = milestones(progress.rank) + milestones(progress.nightRank);
+  // Each difficulty also lists its next goal.
+  return won + reached + "/" + (visible.length + reached + 2);
 };
 progress.trophies = trophies
   .filter(
@@ -4402,10 +4421,14 @@ function award(score) {
   );
   const names = fresh.filter(trophyVisible).map(([, name]) => name);
   // The result screen is evaluated before the boss victory increments rank.
-  const nextRank = progress.rank + 1;
-  if (w && nextRank % 10 === 0)
+  const nextRank = currentRank() + 1;
+  if (
+    w &&
+    route === fullRoute &&
+    nextRank % 10 === 0
+  )
     names.push(
-      milestoneName(nextRank) +
+      milestoneName(nextRank, night) +
         (nextRank === 10 && !wolfUnlocked() ? "（アイン・ウォルフ解放）" : ""),
     );
   // Hidden achievements still count once their character is unlocked.
@@ -4422,14 +4445,18 @@ $("#trophies").onclick = () => {
   $("#wolfChoice").disabled = !wolfUnlocked();
   $("#unlock").textContent = wolfUnlocked()
     ? "足払い → 魔角三連斬で威力＋30。断罪乱舞の成功でMP回復。"
-    : "ランク10到達でアイン・ウォルフ解放（現在 " + progress.rank + " / 10）";
-  const ranks = Array.from({ length: milestones() + 1 }, (_, i) => {
-    const rank = (milestones() + 1 - i) * 10;
-    return [
-      milestoneName(rank),
-      "ランク" + rank + "に到達",
-      progress.rank >= rank,
-    ];
+    : "どちらかの難易度でランク10到達でアイン・ウォルフ解放（現在 " + bestRank() + " / 10）";
+  const ranks = [false, true].flatMap((blood) => {
+    const reached = blood ? progress.nightRank : progress.rank,
+      goals = milestones(reached) + 1;
+    return Array.from({ length: goals }, (_, i) => {
+      const rank = (goals - i) * 10;
+      return [
+        milestoneName(rank, blood),
+        difficultyName(blood) + "でランク" + rank + "に到達",
+        reached >= rank,
+      ];
+    });
   });
   $("#trophyList").replaceChildren(
     ...[
@@ -4640,7 +4667,7 @@ function rewards(win) {
 }
 let ravenStagger = 0,
   ringUsed = false;
-const resistance = () => Math.min(25, Math.max(0, progress.rank - 3));
+const resistance = () => Math.min(25, Math.max(0, currentRank() - 3));
 function pressureGain(base) {
   const flat = ringUsed ? 0 : bonus(3);
   return Math.round(
@@ -4836,10 +4863,10 @@ function rollFierce() {
   return roll < 0.2 ? "dodge" : roll < 0.35 ? "parry" : false;
 }
 function rollFeint() {
-  return !gald() && !vampire() && progress.rank >= 20 && Math.random() < 0.1;
+  return !gald() && !vampire() && currentRank() >= 20 && Math.random() < 0.1;
 }
 function rollCounter() {
-  return !gald() && !vampire() && progress.rank >= 40 && Math.random() < 0.05;
+  return !gald() && !vampire() && currentRank() >= 40 && Math.random() < 0.05;
 }
 const parryOnly = () => fierce() && fierceTurn === "parry";
 function rollCritical() {
@@ -5376,19 +5403,18 @@ async function resolveStrike(pressure, boosted, counter, critical) {
 const value = (i, spent = progress.spent) =>
   attributes[i][1] + spent[i] * attributes[i][2];
 const points = (spent = progress.spent) =>
-  (progress.rank - 1) * 3 +
+  rankUps(progress) * 3 +
   progress.fullWins -
   spent.reduce((a, b) => a + b, 0);
 function displayRank() {
-  $("#rank").textContent = "RANK " + progress.rank;
+  $("#rank").textContent = "RANK " + currentRank();
   $("#training").textContent =
-    "ランク " + progress.rank + "　｜　能力強化　" + points() + " pt";
+    "ランク " + currentRank() + "　｜　能力強化　" + points() + " pt";
 }
 const training = $("#level");
 let draft;
 function train() {
   draft = [...progress.spent];
-  $("#levelTitle").textContent = "RANK " + progress.rank + "　能力強化";
   renderDraft();
   training.showModal();
 }
@@ -5893,7 +5919,7 @@ function draw(msg) {
     damage = base + (night ? extra : 0) + (awakened ? night ? 16 : 10 : 0)
       + (vampire() ? thirst * 3 : 0);
   }
-  damage += (gald() ? 1 : 3) * (progress.rank - 1);
+  damage += (gald() ? 1 : 3) * (currentRank() - 1);
   if (sovereign) damage = Math.round(damage * 1.25);
   if (rare) damage = Math.round((damage * rare.power) / 100);
   if (brokenPart(2)) damage = Math.round(damage * 0.75);
@@ -6038,7 +6064,7 @@ function start(stage) {
   displayRank();
   gearLabels();
   resetShot();
-  sovereign = !gald() && !vampire() && progress.rank % 10 === 0;
+  sovereign = !gald() && !vampire() && currentRank() % 10 === 0;
   rare = !gald() && !vampire() && !sovereign && rollRare();
   main.classList.toggle("sovereign", sovereign);
   main.classList.toggle("rare", !!rare);
@@ -6046,14 +6072,14 @@ function start(stage) {
   main.style.setProperty("--rareHue", rare?.color ?? "transparent");
   if (openingRound) wings = feathers = 0;
   rushed = false;
-  stagger = gald() && progress.rank === 1 ? 25 : 0;
+  stagger = gald() && currentRank() === 1 ? 25 : 0;
   ravenStagger = 0;
   awakened = false;
   main.classList.remove("awakened", "broken");
-  max[0] = (night ? 380 : 180) + 40 * (progress.rank - 1);
-  if (gald()) max[0] = (night ? 190 : 105) + 20 * (progress.rank - 1);
-  if (vampire()) max[0] = (night ? 470 : 255) + 52 * (progress.rank - 1);
-  max[1] = (night ? 635 : 345) + 70 * (progress.rank - 1);
+  max[0] = (night ? 380 : 180) + 40 * (currentRank() - 1);
+  if (gald()) max[0] = (night ? 190 : 105) + 20 * (currentRank() - 1);
+  if (vampire()) max[0] = (night ? 470 : 255) + 52 * (currentRank() - 1);
+  max[1] = (night ? 635 : 345) + 70 * (currentRank() - 1);
   previousSkill = null;
   partHits = [0, 0, 0];
   w = round;
@@ -7464,21 +7490,26 @@ async function end(win) {
       ? playerName() + "は月蝕の橋を守り抜いた。"
       : playerName() + "は力尽きた。";
   showRating(win);
-  $("#upgrade").hidden = !(win && !next);
-  if (win && !next) {
-    progress.rank++;
-    if (route === fullRoute) progress.fullWins++;
+  const cleared = win && !next,
+    rankUp = cleared && route === fullRoute;
+  if (rankUp) {
+    progress[night ? "nightRank" : "rank"]++;
+    progress.fullWins++;
     save();
     $("dialog p").textContent =
       "RANK " +
-      (progress.rank - 1) +
+      (currentRank() - 1) +
       " → " +
-      progress.rank +
-      (route === fullRoute ? "　＋4 pt" : "　＋3 pt");
-    $("#upgrade").textContent = "能力強化　残り " + points() + " pt";
-  }
+      currentRank() +
+      "　＋4 pt";
+  } else if (cleared)
+    $("dialog p").textContent = "2連戦ではランクは上がりません。";
+  $("#upgrade").textContent = "能力強化　残り " + points() + " pt";
+  $("#upgrade").hidden = !(rankUp || (cleared && points() > 0));
   $("#hard").hidden = next || (!win && !night);
-  $("#hard").textContent = night ? "通常戦に戻る" : "高難度「血月」に挑む";
+  $("#hard").textContent = night
+    ? "通常戦に戻る（ランク " + progress.rank + "）"
+    : "高難度「血月」に挑む（ランク " + progress.nightRank + "）";
   $("#hard").onclick = () => {
     night = !night;
     $("#again").click();
@@ -7488,9 +7519,9 @@ async function end(win) {
     : night
       ? "血月で再戦"
       : "最初から再戦";
-  if (win && !next)
+  if (rankUp)
     $("#again").textContent =
-      "ランク " + progress.rank + " へ" + (night ? "（血月）" : "");
+      "ランク " + currentRank() + " へ" + (night ? "（血月）" : "");
   if (night && win && !next) $("h1").textContent = "血月　踏破";
   $("#again").onclick = () => {
     modal.close();
@@ -8347,7 +8378,6 @@ const ravenGun = $("#gun").src;
 function showTitle() {
   busy = true;
 
-  night = false;
   delete main.dataset.view;
   main.className = "opening";
   setHeat(0);
@@ -8355,6 +8385,7 @@ function showTitle() {
   delete main.dataset.variant;
   gearLabels();
   displayRank();
+  difficultyLabel();
   updateMusic();
   main.classList.toggle("wolfPlayer", wolfPlayer());
   foes[0] = wolfPlayer() ? "レイブン" : "アイン・ウォルフ";
@@ -8403,6 +8434,15 @@ $("#route").onclick = () => {
   routeLabel();
 };
 routeLabel();
+function difficultyLabel() {
+  $("#difficulty").textContent = night ? "血月　⇄" : "通常戦　⇄";
+}
+$("#difficulty").onclick = () => {
+  night = !night;
+  difficultyLabel();
+  displayRank();
+};
+difficultyLabel();
 $("#begin").onclick = () => {
   main.classList.remove("opening");
   enableMusic();

@@ -63,26 +63,35 @@ const attributes = [
   ["黒羽斬", 70, 5],
   ["パリィ反撃", 15, 2],
 ];
-let progress = { rank: 1, spent: [0, 0, 0, 0] };
+// `rank` belongs to the normal difficulty and `nightRank` to the blood moon.
+// Skill points and upgrades are shared by both.
+let progress = { rank: 1, nightRank: 1, spent: [0, 0, 0, 0] };
+const rankUps = ({ rank, nightRank = 1 }) => rank - 1 + (nightRank - 1);
 try {
   const saved = JSON.parse(localStorage.getItem(saveKey));
   if (
     saved &&
     Number.isSafeInteger(saved.rank) &&
     saved.rank >= 1 &&
+    Number.isSafeInteger(saved.nightRank ?? 1) &&
+    (saved.nightRank ?? 1) >= 1 &&
     Array.isArray(saved.spent) &&
     saved.spent.length === 4 &&
     saved.spent.every((x) => Number.isSafeInteger(x) && x >= 0) &&
     Number.isSafeInteger(saved.fullWins ?? 0) &&
     (saved.fullWins ?? 0) >= 0 &&
-    (saved.fullWins ?? 0) < saved.rank &&
+    (saved.fullWins ?? 0) <= rankUps(saved) &&
     saved.spent.reduce((a, b) => a + b, 0) <=
-      (saved.rank - 1) * 3 + (saved.fullWins ?? 0)
+      rankUps(saved) * 3 + (saved.fullWins ?? 0)
   )
     progress = saved;
 } catch {}
 
 progress.fullWins ??= 0;
+progress.nightRank ??= 1;
+const currentRank = () => (night ? progress.nightRank : progress.rank);
+// Wolf follows the higher rank, so changing difficulty never locks the character.
+const bestRank = () => Math.max(progress.rank, progress.nightRank);
 const trophies = [
   [
     "shell",
@@ -138,9 +147,13 @@ const trophies = [
 if (progress.legacyWolf === undefined)
   progress.legacyWolf =
     Array.isArray(progress.trophies) && progress.trophies.includes("bridge");
-const wolfUnlocked = () => progress.rank >= 10 || progress.legacyWolf;
-const milestones = () => Math.floor(progress.rank / 10);
-const milestoneName = (rank) =>
+const wolfUnlocked = () => bestRank() >= 10 || progress.legacyWolf;
+// Each difficulty has its own rank trophies, derived from its rank.
+const milestones = (rank) => Math.floor(rank / 10);
+const difficultyName = (blood) => (blood ? "血月" : "通常戦");
+const milestoneName = (rank, blood) =>
+  difficultyName(blood) +
+  "・" +
   (rank === 10
     ? "悪魔との契約"
     : rank % 100 === 0
@@ -153,7 +166,9 @@ const trophyVisible = ([id]) => id !== "twin" || wolfUnlocked();
 const trophyCount = () => {
   const visible = trophies.filter(trophyVisible);
   const won = visible.filter(([id]) => hasTrophy(id)).length;
-  return (won + milestones()) + "/" + (visible.length + milestones() + 1);
+  const reached = milestones(progress.rank) + milestones(progress.nightRank);
+  // Each difficulty also lists its next goal.
+  return won + reached + "/" + (visible.length + reached + 2);
 };
 progress.trophies = trophies
   .filter(
@@ -170,10 +185,14 @@ function award(score) {
   );
   const names = fresh.filter(trophyVisible).map(([, name]) => name);
   // The result screen is evaluated before the boss victory increments rank.
-  const nextRank = progress.rank + 1;
-  if (w && nextRank % 10 === 0)
+  const nextRank = currentRank() + 1;
+  if (
+    w &&
+    route === fullRoute &&
+    nextRank % 10 === 0
+  )
     names.push(
-      milestoneName(nextRank) +
+      milestoneName(nextRank, night) +
         (nextRank === 10 && !wolfUnlocked() ? "（アイン・ウォルフ解放）" : ""),
     );
   // Hidden achievements still count once their character is unlocked.
@@ -190,14 +209,18 @@ $("#trophies").onclick = () => {
   $("#wolfChoice").disabled = !wolfUnlocked();
   $("#unlock").textContent = wolfUnlocked()
     ? "足払い → 魔角三連斬で威力＋30。断罪乱舞の成功でMP回復。"
-    : "ランク10到達でアイン・ウォルフ解放（現在 " + progress.rank + " / 10）";
-  const ranks = Array.from({ length: milestones() + 1 }, (_, i) => {
-    const rank = (milestones() + 1 - i) * 10;
-    return [
-      milestoneName(rank),
-      "ランク" + rank + "に到達",
-      progress.rank >= rank,
-    ];
+    : "どちらかの難易度でランク10到達でアイン・ウォルフ解放（現在 " + bestRank() + " / 10）";
+  const ranks = [false, true].flatMap((blood) => {
+    const reached = blood ? progress.nightRank : progress.rank,
+      goals = milestones(reached) + 1;
+    return Array.from({ length: goals }, (_, i) => {
+      const rank = (goals - i) * 10;
+      return [
+        milestoneName(rank, blood),
+        difficultyName(blood) + "でランク" + rank + "に到達",
+        reached >= rank,
+      ];
+    });
   });
   $("#trophyList").replaceChildren(
     ...[
@@ -408,7 +431,7 @@ function rewards(win) {
 }
 let ravenStagger = 0,
   ringUsed = false;
-const resistance = () => Math.min(25, Math.max(0, progress.rank - 3));
+const resistance = () => Math.min(25, Math.max(0, currentRank() - 3));
 function pressureGain(base) {
   const flat = ringUsed ? 0 : bonus(3);
   return Math.round(
@@ -604,10 +627,10 @@ function rollFierce() {
   return roll < 0.2 ? "dodge" : roll < 0.35 ? "parry" : false;
 }
 function rollFeint() {
-  return !gald() && !vampire() && progress.rank >= 20 && Math.random() < 0.1;
+  return !gald() && !vampire() && currentRank() >= 20 && Math.random() < 0.1;
 }
 function rollCounter() {
-  return !gald() && !vampire() && progress.rank >= 40 && Math.random() < 0.05;
+  return !gald() && !vampire() && currentRank() >= 40 && Math.random() < 0.05;
 }
 const parryOnly = () => fierce() && fierceTurn === "parry";
 function rollCritical() {
@@ -1144,19 +1167,18 @@ async function resolveStrike(pressure, boosted, counter, critical) {
 const value = (i, spent = progress.spent) =>
   attributes[i][1] + spent[i] * attributes[i][2];
 const points = (spent = progress.spent) =>
-  (progress.rank - 1) * 3 +
+  rankUps(progress) * 3 +
   progress.fullWins -
   spent.reduce((a, b) => a + b, 0);
 function displayRank() {
-  $("#rank").textContent = "RANK " + progress.rank;
+  $("#rank").textContent = "RANK " + currentRank();
   $("#training").textContent =
-    "ランク " + progress.rank + "　｜　能力強化　" + points() + " pt";
+    "ランク " + currentRank() + "　｜　能力強化　" + points() + " pt";
 }
 const training = $("#level");
 let draft;
 function train() {
   draft = [...progress.spent];
-  $("#levelTitle").textContent = "RANK " + progress.rank + "　能力強化";
   renderDraft();
   training.showModal();
 }
@@ -1661,7 +1683,7 @@ function draw(msg) {
     damage = base + (night ? extra : 0) + (awakened ? night ? 16 : 10 : 0)
       + (vampire() ? thirst * 3 : 0);
   }
-  damage += (gald() ? 1 : 3) * (progress.rank - 1);
+  damage += (gald() ? 1 : 3) * (currentRank() - 1);
   if (sovereign) damage = Math.round(damage * 1.25);
   if (rare) damage = Math.round((damage * rare.power) / 100);
   if (brokenPart(2)) damage = Math.round(damage * 0.75);
@@ -1806,7 +1828,7 @@ function start(stage) {
   displayRank();
   gearLabels();
   resetShot();
-  sovereign = !gald() && !vampire() && progress.rank % 10 === 0;
+  sovereign = !gald() && !vampire() && currentRank() % 10 === 0;
   rare = !gald() && !vampire() && !sovereign && rollRare();
   main.classList.toggle("sovereign", sovereign);
   main.classList.toggle("rare", !!rare);
@@ -1814,14 +1836,14 @@ function start(stage) {
   main.style.setProperty("--rareHue", rare?.color ?? "transparent");
   if (openingRound) wings = feathers = 0;
   rushed = false;
-  stagger = gald() && progress.rank === 1 ? 25 : 0;
+  stagger = gald() && currentRank() === 1 ? 25 : 0;
   ravenStagger = 0;
   awakened = false;
   main.classList.remove("awakened", "broken");
-  max[0] = (night ? 380 : 180) + 40 * (progress.rank - 1);
-  if (gald()) max[0] = (night ? 190 : 105) + 20 * (progress.rank - 1);
-  if (vampire()) max[0] = (night ? 470 : 255) + 52 * (progress.rank - 1);
-  max[1] = (night ? 635 : 345) + 70 * (progress.rank - 1);
+  max[0] = (night ? 380 : 180) + 40 * (currentRank() - 1);
+  if (gald()) max[0] = (night ? 190 : 105) + 20 * (currentRank() - 1);
+  if (vampire()) max[0] = (night ? 470 : 255) + 52 * (currentRank() - 1);
+  max[1] = (night ? 635 : 345) + 70 * (currentRank() - 1);
   previousSkill = null;
   partHits = [0, 0, 0];
   w = round;
@@ -3232,21 +3254,26 @@ async function end(win) {
       ? playerName() + "は月蝕の橋を守り抜いた。"
       : playerName() + "は力尽きた。";
   showRating(win);
-  $("#upgrade").hidden = !(win && !next);
-  if (win && !next) {
-    progress.rank++;
-    if (route === fullRoute) progress.fullWins++;
+  const cleared = win && !next,
+    rankUp = cleared && route === fullRoute;
+  if (rankUp) {
+    progress[night ? "nightRank" : "rank"]++;
+    progress.fullWins++;
     save();
     $("dialog p").textContent =
       "RANK " +
-      (progress.rank - 1) +
+      (currentRank() - 1) +
       " → " +
-      progress.rank +
-      (route === fullRoute ? "　＋4 pt" : "　＋3 pt");
-    $("#upgrade").textContent = "能力強化　残り " + points() + " pt";
-  }
+      currentRank() +
+      "　＋4 pt";
+  } else if (cleared)
+    $("dialog p").textContent = "2連戦ではランクは上がりません。";
+  $("#upgrade").textContent = "能力強化　残り " + points() + " pt";
+  $("#upgrade").hidden = !(rankUp || (cleared && points() > 0));
   $("#hard").hidden = next || (!win && !night);
-  $("#hard").textContent = night ? "通常戦に戻る" : "高難度「血月」に挑む";
+  $("#hard").textContent = night
+    ? "通常戦に戻る（ランク " + progress.rank + "）"
+    : "高難度「血月」に挑む（ランク " + progress.nightRank + "）";
   $("#hard").onclick = () => {
     night = !night;
     $("#again").click();
@@ -3256,9 +3283,9 @@ async function end(win) {
     : night
       ? "血月で再戦"
       : "最初から再戦";
-  if (win && !next)
+  if (rankUp)
     $("#again").textContent =
-      "ランク " + progress.rank + " へ" + (night ? "（血月）" : "");
+      "ランク " + currentRank() + " へ" + (night ? "（血月）" : "");
   if (night && win && !next) $("h1").textContent = "血月　踏破";
   $("#again").onclick = () => {
     modal.close();
@@ -4115,7 +4142,6 @@ const ravenGun = $("#gun").src;
 function showTitle() {
   busy = true;
 
-  night = false;
   delete main.dataset.view;
   main.className = "opening";
   setHeat(0);
@@ -4123,6 +4149,7 @@ function showTitle() {
   delete main.dataset.variant;
   gearLabels();
   displayRank();
+  difficultyLabel();
   updateMusic();
   main.classList.toggle("wolfPlayer", wolfPlayer());
   foes[0] = wolfPlayer() ? "レイブン" : "アイン・ウォルフ";
@@ -4171,6 +4198,15 @@ $("#route").onclick = () => {
   routeLabel();
 };
 routeLabel();
+function difficultyLabel() {
+  $("#difficulty").textContent = night ? "血月　⇄" : "通常戦　⇄";
+}
+$("#difficulty").onclick = () => {
+  night = !night;
+  difficultyLabel();
+  displayRank();
+};
+difficultyLabel();
 $("#begin").onclick = () => {
   main.classList.remove("opening");
   enableMusic();
