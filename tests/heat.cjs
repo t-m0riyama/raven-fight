@@ -18,7 +18,7 @@ const { pathToFileURL } = require("node:url");
     await p.evaluate(() => {
       rollFierce =
         rollRhythm =
-        rollRare =
+        rollSupport = rollRare =
         rollCritical =
         rollUnavoidable = rollGuard =
         rollDrain =

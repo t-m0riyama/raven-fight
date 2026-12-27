@@ -857,8 +857,9 @@ const wolfChains = {
 };
 const linkFor = (i) =>
   (wolfPlayer() ? wolfChains : chains)[previousSkill + "-" + i];
+const partnerAvailable = () => route === fullRoute && roundIndex() >= 2;
 const twinReady = () =>
-  route === fullRoute && roundIndex() >= 2 && heat === 100 && charge === 4;
+  partnerAvailable() && heat === 100 && charge === 4;
 const twinName = "双極月蝕";
 const ultimateName = () => twinReady() ? twinName :
   wolfPlayer()
@@ -1173,7 +1174,7 @@ function lightning(kind, sprite, portrait = false) {
     ctx.restore();
   }
   function refresh() {
-    if (!bolt.isConnected || (portrait && $("#cut").hidden)) return;
+    if (!bolt.isConnected || (bolt.closest("#cut") && $("#cut").hidden)) return;
     if (portrait || kind === "guard" || (hero.classList.contains("striking") && hero.dataset.motion === kind) ||
         (kind === "dodge" && hero.classList.contains("evading"))) redraw();
     if (!reducedMotion.matches) setTimeout(refresh, 58 + Math.random() * 68);
@@ -2341,8 +2342,9 @@ function start(stage) {
   else if (wolfPlayer() && duel())
     enemy.replaceChildren(copyPose(3, "wolf"), copyPose(4, "blow"));
   else enemy.replaceChildren(sprites[w + 1], sprites[w + 5]);
-  const allies = route === fullRoute && roundIndex() >= 2
-    ? [sprites[3], sprites[17], sprites[wolfPlayer() ? 8 : 15]] : [];
+  const allies = partnerAvailable()
+    ? [sprites[3], sprites[17], sprites[wolfPlayer() ? 8 : 15], sprites[wolfPlayer() ? 22 : 16],
+       sprites[wolfPlayer() ? 21 : 15]] : [];
   warm([...foePoses(encounter), ...heroPoses(), ...allies]);
   if (sovereign) {
     announce("♛ 覇王種 降臨");
@@ -4059,6 +4061,99 @@ async function eclipse() {
   $("#pulseName").textContent = wolfPlayer() ? "断罪乱舞" : "月蝕";
   main.classList.remove("eclipse", "twinCast");
 }
+function rollSupport(roll = Math.random()) {
+  return roll < .03;
+}
+
+async function supportAttack() {
+  const raven = wolfPlayer();
+  const name = raven ? "レイブン　◆　黒羽一閃" : "アイン・ウォルフ　◆　迅雷斬";
+  const color = raven ? "#b4dcff" : "#83fff4";
+  const still = reducedMotion.matches;
+  const layer = document.createElement("div");
+  layer.className = "support " + (raven ? "ravenAid" : "wolfAid");
+  layer.style.color = color;
+  layer.innerHTML = '<div class="aidEyes"></div><div class="aidName">援護！</div><div class="aidDash"></div>';
+  const eyes = layer.firstElementChild, dash = layer.lastElementChild;
+  eyes.append(copyPose(raven ? 3 : 17, ""));
+  const title = document.createElement("div");
+  title.textContent = raven ? "黒羽一閃" : "迅雷斬";
+  layer.querySelector(".aidName").append(title);
+  const pose = copyPose(raven ? 22 : 16, "");
+  const entry = copyPose(raven ? 21 : 15, "aidEntry");
+  dash.append(entry, pose);
+  if (!raven) dash.append(lightning("sweepCut", sprites[16], true));
+  main.append(layer);
+  draw(name);
+  noise(420, 3700, .35, .24);
+  tone(raven ? 490 : 720, 1220, .23, .11);
+  if (!still) {
+    for (let i = 0; i < 7; i++) {
+      const mote = document.createElement("div");
+      mote.className = "aidMote";
+      mote.style.top = 22 + (i * 19 % 44) + "%";
+      layer.append(mote);
+      mote.animate([
+        { translate: "-20vw 0", rotate: "0deg" },
+        { translate: "110vw 10vh", rotate: raven ? "230deg" : "-12deg" },
+      ], { duration: 480, delay: i * 29 });
+    }
+  }
+  await wait(550);
+  layer.classList.add("entering");
+  const target = enemy.getBoundingClientRect();
+  const frame = main.getBoundingClientRect();
+  dash.style.left = target.left + target.width * .48 - frame.left - dash.offsetWidth * .84 + "px";
+  dash.style.top = target.top + target.height * .46 - frame.top - dash.offsetHeight * (raven ? .39 : .63) + "px";
+  if (!still) {
+    entry.animate([{opacity: 1}, {opacity: 1, offset: .72}, {opacity: 0}], 280);
+    for (const image of [...dash.children].slice(1))
+      image.animate([{opacity: 0}, {opacity: 0, offset: .72}, {opacity: 1}], 280);
+    dash.animate([
+      { translate: "-100vw 6%", opacity: 0 },
+      { translate: "-28vw 0", opacity: 1, offset: .19 },
+      { translate: "0 0", offset: .30 },
+      { translate: "0 0", offset: .39 },
+      { translate: "4vw 0", opacity: 1, offset: .60 },
+      { translate: "100vw 0", opacity: 0 },
+    ], { duration: 1000, fill: "both" });
+  }
+  await wait(300);
+  // Bypass resolveStrike: support never applies pressure or spends a break.
+  const amount = enemyDamage(Math.round(skillDamage(1) * 1.5), false, true);
+  wound(amount);
+  draw(name + "　−" + amount);
+  effect(enemy, "−" + amount, color);
+  const contact = impactSound("sweepCut", true);
+  if (!raven) discharge("heavy", contact);
+  if (!still) {
+    bladeTrail(enemy, "sweepCut", color);
+    spark(enemy, color);
+    impactCamera("sweepCut", true, false);
+  }
+  await wait(300);
+  if (!still) {
+    const orb = document.createElement("div");
+    orb.className = "aidLight";
+    layer.append(orb);
+    const dest = hero.getBoundingClientRect();
+    orb.animate([target, dest].map(rect => ({
+      left: rect.left + rect.width / 2 - frame.left + "px",
+      top: rect.top + rect.height / 2 - frame.top + "px",
+    })), { duration: 250, easing: "ease-in" });
+  }
+  await wait(250);
+  const refill = mp < 5;
+  mp = 5;
+  layer.remove();
+  if (!still) spark(hero, color);
+  tone(880, 1320, .38, .09);
+  const message = refill ? "MP全回復" : "MP MAX";
+  effect(hero, message, "#a6efff");
+  draw(name + "　◆　" + message);
+  await wait(400);
+}
+
 async function act(i) {
   if (busy || guide.open || scope.open || buttons[i].disabled) return;
   busy = true;
@@ -4217,6 +4312,13 @@ async function act(i) {
   if (!skipped) await enemyTurn(i === 1);
   if (swarm) disperse();
   if (!life || !hp) return end(!life);
+  if (partnerAvailable() && rollSupport()) {
+    await supportAttack();
+    if (!life) {
+      await finishingBlow();
+      return end(true);
+    }
+  }
   if (w && !awakened && life <= max[w] / 2) await awaken();
   delete main.dataset.view;
   previousSkill = nextLink;

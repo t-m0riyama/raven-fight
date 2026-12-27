@@ -4213,3 +4213,90 @@ main #enemy > canvas.shockArcs {
     top: 25%;
   }
 }
+
+/* A single eye-line sliding across the fight, separate from the duet. */
+.support {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  overflow: hidden;
+  background: #01061565;
+}
+.support.entering { background: transparent; }
+.aidEyes {
+  position: absolute;
+  top: 26%;
+  width: 100%;
+  height: clamp(90px, 18vh, 195px);
+  transform: skewY(-7deg);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 38% 50%, currentColor, #091323 62%);
+  border-block: 1px solid;
+  box-shadow: 0 0 18px currentColor;
+}
+.aidEyes img {
+  position: absolute;
+  height: 650%;
+  left: 38%;
+  top: 50%;
+  transform: translate(-48%, -18%);
+}
+.wolfAid .aidEyes img { transform: translate(-38%, -16%); }
+.aidName {
+  position: absolute;
+  top: 27%;
+  right: 9%;
+  font: italic bold clamp(32px, 6vw, 84px) serif;
+  color: #ffe5a5;
+  text-shadow: 0 2px 5px black, 0 0 14px #ac621e;
+  rotate: -7deg;
+}
+.aidName div { font-size: .52em; letter-spacing: .15em; }
+.aidEntry { opacity: 0; }
+.entering :is(.aidEyes, .aidName) { display: none; }
+.aidDash {
+  visibility: hidden;
+  position: absolute;
+  width: min(66vw, 66vh);
+  aspect-ratio: 1.45;
+}
+.entering .aidDash { visibility: visible; }
+.aidDash :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  animation: none;
+}
+.aidDash img { filter: drop-shadow(-9px 0 8px currentColor); }
+.aidMote, .aidLight {
+  position: absolute;
+  left: -20%;
+  width: 12vw;
+  height: 3px;
+  background: white;
+  box-shadow: 0 0 8px currentColor;
+}
+.ravenAid .aidMote {
+  width: 44px;
+  height: 11px;
+  background: #070822;
+  border-radius: 100% 0;
+}
+.aidLight {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 18px 9px currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aidEyes, .aidName { animation: aidEntry .55s both; }
+}
+@keyframes aidEntry {
+  from { translate: -90% 0; opacity: 0; }
+  22%, 84% { translate: 0 0; opacity: 1; }
+  to { translate: 65% 0; opacity: 0; }
+}

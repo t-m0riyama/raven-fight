@@ -17,7 +17,7 @@ const { pathToFileURL } = require("node:url");
     await p.waitForFunction(() => !$("#begin").disabled);
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.evaluate(() => {
-      rollRare = rollCritical = rollFeint = rollCounter = enemyEvades = () => false;
+      rollSupport = rollRare = rollCritical = rollFeint = rollCounter = enemyEvades = () => false;
       forecast = () => {
         unavoidable = rhythm = null;
         guardedTurn = drainTurn = fierceTurn = false;

@@ -13,7 +13,7 @@ const { pathToFileURL } = require("node:url");
     assert.deepEqual(await p.evaluate(() => {
       rollGuard = rollFierce = rollDrain = () => false;
       rollRhythm = () => null;
-      rollCritical = rollRare = rollCounter = enemyEvades = () => false;
+      rollCritical = rollSupport = rollRare = rollCounter = enemyEvades = () => false;
       rollMix = rollElusive = () => null;
       const random = Math.random;
       try {
