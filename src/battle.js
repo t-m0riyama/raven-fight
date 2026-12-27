@@ -3219,10 +3219,6 @@ function pulseSound(result, index) {
     setTimeout(() => tone(205, 165, 0.16, 0.23, "triangle"), 110);
   } else tone(365, 86, 0.54, 0.24, "triangle");
 }
-function pulseComplete() {
-  for (const [i, hz] of [880, 1175, 1760].entries())
-    setTimeout(() => tone(hz, hz, 0.75, 0.13), i * 72);
-}
 async function eclipse() {
   charge = 0;
   main.classList.add("eclipse");
@@ -3319,13 +3315,9 @@ async function eclipse() {
   }
   const amount = eclipseDamage(success);
   const critical = rollCritical();
-  if (success === 3) {
-    stats.perfectMoon = true;
-    pulseComplete();
-  }
+  if (success === 3) stats.perfectMoon = true;
   response.dataset.judgment = "summary";
-  ring.textContent =
-    success === 3 ? "全段成功！" : "威力 ＋" + success * pulseBonus();
+  ring.textContent = "威力 ＋" + success * pulseBonus();
   $("#hint").textContent =
     (success === 3 && !wolfPlayer() ? "皆既月蝕" : name) +
     (critical ? "　会心 " : "　総ダメージ ") +

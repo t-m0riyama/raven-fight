@@ -66,14 +66,10 @@ const path = require("node:path");
         check();
       }, perfect);
       await p.waitForSelector("#response[data-judgment=summary]");
-      if (perfect)
-        await p.waitForFunction(() => cues.includes(1760), null, {
-          timeout: 950,
-        });
       const result = await p.evaluate(() => [
         ...verdicts,
         $("#hint").textContent,
-        cues.includes(1760),
+        ring.textContent,
         cues.filter((n) => n === 205).length,
         cues.includes(365),
       ]);
@@ -85,13 +81,14 @@ const path = require("node:path");
               "pulse",
               "pulse",
               "皆既月蝕　総ダメージ 202",
-              true,
+              "威力 ＋90",
               0,
               false,
             ]
-          : ["early", "pulse", "late", "月蝕　総ダメージ 142", false, 2, true],
+          : ["early", "pulse", "late", "月蝕　総ダメージ 142", "威力 ＋30", 2, true],
       );
       await p.waitForFunction(() => !busy);
+      assert.equal(await p.evaluate(() => cues.includes(1760)), false);
       assert.deepEqual(
         await p.evaluate(() => [life, response.hidden, !$("#pulseScore")]),
         [perfect ? 143 : 203, true, true],

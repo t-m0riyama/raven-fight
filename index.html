@@ -4012,7 +4012,7 @@ main.broken:not([data-encounter="gald"]) #enemy::after {
       <p><b>熔岩の門番・ガルド</b><br>装甲中はダメージ30％減。ブレイク蓄積は1.5倍。装甲を砕くと以降のダメージが1.3倍になります。橙の熔岩吐息は回避、青の地砕は跳躍で反撃。</p>
       <p><b>夜伯・ヴェスパー</b><br>吸血で与ダメージの半分を回復し、攻撃力が上昇。蝙蝠に分裂したら精密射撃で赤い瞳と金の首飾りを探します。数字かタップで本体に当てると即ブレイク。通常攻撃で1匹、MP技で3匹を散らし、奥義は変身を解除。群れは攻撃後に人型に戻ります。</p>
       <p><b>戦闘評価</b><br>各戦で敵HP削減3000点、勝利時の被害抑制2000点・速攻1500点、入力精度2500点、ブレイクと部位破壊が各500点で計1000点まで。合計9700点からSS、9000点からS、8000点からA、6800点からB、4000点からC、未満はD。育成ランクとは別の評価です。</p>
-      <p><b>月蝕の3連撃</b><br>「今！」に合わせてSpaceか月蝕ボタンを1回ずつ入力。必中。成功ごとに強化後の黒羽斬の威力の30％を加算（最低＋30）。成功は斬撃音、早押しは低い音が2回、遅れは下がる音。全段成功で特別な合図が鳴ります。</p>
+      <p><b>月蝕の3連撃</b><br>「今！」に合わせてSpaceか月蝕ボタンを1回ずつ入力。必中。成功ごとに強化後の黒羽斬の威力の30％を加算（最低＋30）。成功は斬撃音、早押しは低い音が2回、遅れは下がる音。</p>
       <p><b>瀕死の技変化</b><br>HP30％以下でMP1の技がレイブンは「吸命斬」、ウォルフは「贖罪斬」に変化。命中で最大HPの20％を回復。従来の連携も有効。</p>
       <p><b>紫の攻撃　回避不可</b><br>通常の敵行動の15％で発生。紫はパリィ E、橙は回避 Q。どちらも両ボタンが表示され、誤った方を押すと被弾します。</p>
       <p><b>高ランクの敵</b><br>ランク20から通常の初撃に10％でフェイント。輪が戻ったら再び縮むまで待ちましょう。ランク40から通常の構えの敵に攻撃・MP技を当てると、5％で敵の手番前にカウンター。回避・パリィ可能。ブレイク中と奥義は安全です。</p>
@@ -7295,10 +7295,6 @@ function pulseSound(result, index) {
     setTimeout(() => tone(205, 165, 0.16, 0.23, "triangle"), 110);
   } else tone(365, 86, 0.54, 0.24, "triangle");
 }
-function pulseComplete() {
-  for (const [i, hz] of [880, 1175, 1760].entries())
-    setTimeout(() => tone(hz, hz, 0.75, 0.13), i * 72);
-}
 async function eclipse() {
   charge = 0;
   main.classList.add("eclipse");
@@ -7395,13 +7391,9 @@ async function eclipse() {
   }
   const amount = eclipseDamage(success);
   const critical = rollCritical();
-  if (success === 3) {
-    stats.perfectMoon = true;
-    pulseComplete();
-  }
+  if (success === 3) stats.perfectMoon = true;
   response.dataset.judgment = "summary";
-  ring.textContent =
-    success === 3 ? "全段成功！" : "威力 ＋" + success * pulseBonus();
+  ring.textContent = "威力 ＋" + success * pulseBonus();
   $("#hint").textContent =
     (success === 3 && !wolfPlayer() ? "皆既月蝕" : name) +
     (critical ? "　会心 " : "　総ダメージ ") +
