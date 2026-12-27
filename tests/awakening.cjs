@@ -46,8 +46,8 @@ const { pathToFileURL } = require("node:url");
     assert.deepEqual(await p.evaluate(async () => {
       const sounds = [];
       const play = discharge, impact = impactSound;
-      discharge = kind => { sounds.push(kind); play(kind); };
-      impactSound = kind => sounds.push(kind);
+      discharge = (kind, duration) => { sounds.push(kind); play(kind, duration); };
+      impactSound = (...args) => { sounds.push(args[0]); return impact(...args); };
       judgmentHit(0);
       judgmentHit(3);
       life = max[w] = 500;
@@ -60,7 +60,7 @@ const { pathToFileURL } = require("node:url");
       discharge = play;
       impactSound = impact;
       return [500 - life === expected, stagger, sounds];
-    }), [true, 100, ["hit", "final", "hit", "punch"]]);
+    }), [true, 100, ["punch", "hit", "kick", "final", "thrust", "hit", "punch"]]);
     await p.waitForTimeout(800);
     assert.deepEqual(await p.evaluate(async () => {
       const outcomes = [];
