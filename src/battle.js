@@ -2407,6 +2407,29 @@ function wolfPath(kind, special) {
         [16, -1, 2],
       ];
 }
+// A small flat copy of a pose for afterimages. Filtering full-size images for
+// each one halves the frame rate on phones.
+const silhouettes = new WeakMap();
+function silhouette(pose) {
+  let shape = silhouettes.get(pose);
+  if (!shape) {
+    shape = document.createElement("canvas");
+    shape.width = pose.naturalWidth / 3;
+    shape.height = pose.naturalHeight / 3;
+    const ink = shape.getContext("2d");
+    ink.drawImage(pose, 0, 0, shape.width, shape.height);
+    ink.globalCompositeOperation = "source-in";
+    ink.fillStyle = "#8be2ff";
+    ink.fillRect(0, 0, shape.width, shape.height);
+    silhouettes.set(pose, shape);
+  }
+  const copy = document.createElement("canvas");
+  copy.width = shape.width;
+  copy.height = shape.height;
+  copy.getContext("2d").drawImage(shape, 0, 0);
+  copy.className = "echo";
+  return copy;
+}
 function attackPose(kind, special) {
   const move = swings[kind];
   const duration = move.delay + (special ? 675 : 455);
@@ -2427,8 +2450,7 @@ function attackPose(kind, special) {
     setTimeout(
       () => {
         if (!hero.classList.contains("striking")) return;
-        const ghost = pose.cloneNode();
-        ghost.classList.add("echo");
+        const ghost = silhouette(pose);
         const box = hero.cloneNode(false);
         box.removeAttribute("id");
         box.className = "echoBox";
@@ -3821,6 +3843,8 @@ for (let j = 0; j < 27; j++) {
 async function pose(src, name) {
   const img = new Image();
   img.className = "pose " + name;
+  // Safari otherwise leaves the fighter blank until a background decode ends.
+  img.decoding = "sync";
   // Decoding every pose here would keep about 170 MB of pixels; warm() prepares them in turn.
   await new Promise((resolve, reject) => {
     img.onload = resolve;
@@ -3829,12 +3853,8 @@ async function pose(src, name) {
   });
   return img;
 }
-// Draw images almost invisibly before their first use, so a new move does not
-// wait for decoding and upload. Never compete with a timed input.
-const warmup = document.createElement("div");
-warmup.id = "warmup";
-warmup.setAttribute("aria-hidden", "true");
-main.append(warmup);
+// Decode images one at a time before their first use, so a new move does not wait.
+// Do not paint them: that drops Safari to about 10 fps. Never compete with a timed input.
 const cold = new Set();
 let warming = false;
 async function warm(images) {
@@ -3843,13 +3863,10 @@ async function warm(images) {
   warming = true;
   for (const image of cold) {
     while (input) await wait(100);
-    const copy = image.cloneNode();
-    copy.className = "";
-    warmup.replaceChildren(copy);
-    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    // The image still decodes when it is painted if this fails.
+    await image.decode?.().catch(() => {});
     cold.delete(image);
   }
-  warmup.replaceChildren();
   warming = false;
 }
 const heroPoses = () =>
