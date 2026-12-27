@@ -28,6 +28,7 @@ async function play(page) {
   await page.evaluate(() => {
     rollCritical = () => false;
     rollUnavoidable = rollGuard = () => false;
+    rollMix = rollElusive = () => null;
     rollDrain = () => false;
     rollRhythm = () => null;
     rollFierce = () => false;
@@ -185,6 +186,7 @@ async function play(page) {
   await page.evaluate(() => {
     rollCritical = () => false;
     rollUnavoidable = rollGuard = () => false;
+    rollMix = rollElusive = () => null;
     rollDrain = () => false;
     rollRhythm = () => null;
     rollFierce = () => false;
@@ -242,6 +244,7 @@ async function play(page) {
   await page.evaluate(() => {
     rollCritical = () => false;
     rollUnavoidable = rollGuard = () => false;
+    rollMix = rollElusive = () => null;
     rollDrain = () => false;
     rollRhythm = () => null;
     rollFierce = () => false;
@@ -322,6 +325,7 @@ async function play(page) {
   await page.evaluate(() => {
     rollCritical = () => false;
     rollUnavoidable = rollGuard = () => false;
+    rollMix = rollElusive = () => null;
     rollDrain = () => false;
     rollRhythm = () => null;
     rollFierce = () => false;
