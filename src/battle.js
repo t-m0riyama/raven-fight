@@ -3730,10 +3730,24 @@ function ultimateDamage(successes, critical, twin) {
   return { first, follow, total: first + follow };
 }
 
+function cutinArt(wolf) {
+  const awakenedPlayer = wings > 0 && wolf === wolfPlayer();
+  const art = copyPose(wolf ? 17 : awakenedPlayer ? 23 : 3, "portraitArt");
+  if (!awakenedPlayer) return [art];
+  art.classList.add("awakenedArt");
+  if (!wolf) return [art];
+  // Use the same blade coordinates and framing as the battle pose.
+  const bolts = new Image();
+  bolts.alt = "";
+  bolts.className = "awakenedArt cutinBolt";
+  bolts.src = lightning("dodge", sprites[17]).toDataURL();
+  return [art, bolts];
+}
+
 function twinPortrait(wolf) {
   const panel = document.createElement("div");
   panel.className = "portrait " + (wolf ? "emerald" : "azure");
-  panel.append(copyPose(wolf ? 17 : 3, "portraitArt"));
+  panel.append(...cutinArt(wolf));
   return panel;
 }
 
@@ -3786,6 +3800,18 @@ async function partnerStrike(amount, perfect) {
   hero.style.removeProperty("opacity");
 }
 
+function showCutin(twin, name) {
+  $("#cutName").textContent = name;
+  const cut = $("#cut");
+  cut.classList.toggle("duet", twin);
+  $("#cut small").textContent = twin ? "TWIN ECLIPSE" : wolfPlayer() ? "JUDGMENT" : "ECLIPSE";
+  cut.replaceChildren(cut.querySelector("span"));
+  if (twin) cut.prepend(twinPortrait(wolfPlayer()), twinPortrait(!wolfPlayer()));
+  else cut.prepend(...cutinArt(wolfPlayer()));
+  cut.hidden = false;
+  return cut;
+}
+
 async function eclipse() {
   const twin = twinReady();
   const name = ultimateName();
@@ -3793,14 +3819,7 @@ async function eclipse() {
   charge = 0;
   main.classList.add("eclipse");
   main.classList.toggle("twinCast", twin);
-  $("#cutName").textContent = name;
-  const cut = $("#cut");
-  cut.classList.toggle("duet", twin);
-  $("#cut small").textContent = twin ? "TWIN ECLIPSE" : wolfPlayer() ? "JUDGMENT" : "ECLIPSE";
-  cut.replaceChildren(cut.querySelector("span"));
-  if (twin) cut.prepend(twinPortrait(wolfPlayer()), twinPortrait(!wolfPlayer()));
-  else cut.prepend(sprites[wolfPlayer() ? 17 : 3].cloneNode());
-  cut.hidden = false;
+  const cut = showCutin(twin, name);
   tone(84, 420, 1.2, 0.2, "triangle");
   await cut.animate(
     [
@@ -4638,7 +4657,7 @@ function showTitle() {
   hero.setAttribute("aria-label", playerName());
   $("aside meter").setAttribute("aria-label", playerName() + "のHP");
   $("#ravenBreak").setAttribute("aria-label", playerName() + "のブレイク");
-  $("#cut img")?.remove();
+  $("#cut").querySelectorAll("img").forEach(img => img.remove());
   $("#gun").src = wolfPlayer() ? sprites[15].src : ravenGun;
   $("#trophies").disabled = false;
   $("#trophies").textContent = "🏆 トロフィー " + trophyCount();
