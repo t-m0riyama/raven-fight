@@ -127,6 +127,7 @@ const trophies = [
     () => stats.stops > 0,
   ],
   ["moon", "皆既月蝕", "奥義の入力に全段成功して勝利", () => stats.perfectMoon],
+  ["twin", "双刃の共鳴", "共闘奥義「双極月蝕」を発動して勝利", () => stats.usedTwin],
   ["rare", "異彩の狩人", "レア個体を撃破", () => rare],
   ["master", "達人", "9,000点以上で勝利", (score) => score >= 9000],
   ["wolf", "正義の狩人", "ウォルフで連戦を制覇", () => w && wolfPlayer()],
@@ -147,12 +148,13 @@ const milestoneName = (rank) =>
       : "月蝕の踏破者") +
   "　RANK " +
   rank;
-const trophyCount = () =>
-  progress.trophies.length +
-  milestones() +
-  "/" +
-  (trophies.length + milestones() + 1);
 const hasTrophy = (id) => progress.trophies.includes(id);
+const trophyVisible = ([id]) => id !== "twin" || wolfUnlocked();
+const trophyCount = () => {
+  const visible = trophies.filter(trophyVisible);
+  const won = visible.filter(([id]) => hasTrophy(id)).length;
+  return (won + milestones()) + "/" + (visible.length + milestones() + 1);
+};
 progress.trophies = trophies
   .filter(
     ([id]) =>
@@ -166,7 +168,7 @@ function award(score) {
   const fresh = trophies.filter(
     ([id, , , test]) => !hasTrophy(id) && test(score),
   );
-  const names = fresh.map(([, name]) => name);
+  const names = fresh.filter(trophyVisible).map(([, name]) => name);
   // The result screen is evaluated before the boss victory increments rank.
   const nextRank = progress.rank + 1;
   if (w && nextRank % 10 === 0)
@@ -174,9 +176,12 @@ function award(score) {
       milestoneName(nextRank) +
         (nextRank === 10 && !wolfUnlocked() ? "（アイン・ウォルフ解放）" : ""),
     );
+  // Hidden achievements still count once their character is unlocked.
+  if (fresh.length) {
+    progress.trophies.push(...fresh.map(([id]) => id));
+    save();
+  }
   if (!names.length) return;
-  progress.trophies.push(...fresh.map(([id]) => id));
-  save();
   $("#earned").hidden = false;
   $("#earned").textContent = "🏆 " + names.join(" ／ ");
 }
@@ -197,7 +202,7 @@ $("#trophies").onclick = () => {
   $("#trophyList").replaceChildren(
     ...[
       ...ranks,
-      ...trophies.map(([id, name, goal]) => [name, goal, hasTrophy(id)]),
+      ...trophies.filter(trophyVisible).map(([id, name, goal]) => [name, goal, hasTrophy(id)]),
     ].map(([name, goal, won]) => {
       const row = document.createElement("div"),
         title = document.createElement("b");
@@ -623,7 +628,10 @@ const wolfChains = {
 };
 const linkFor = (i) =>
   (wolfPlayer() ? wolfChains : chains)[previousSkill + "-" + i];
-const ultimateName = () =>
+const twinReady = () =>
+  route === fullRoute && roundIndex() >= 2 && heat === 100 && charge === 4;
+const twinName = "双極月蝕";
+const ultimateName = () => twinReady() ? twinName :
   wolfPlayer()
     ? wings
       ? "極・断罪乱舞"
@@ -867,6 +875,11 @@ function updateCombatPanel() {
       : spirit() + "　" + "◆".repeat(feathers) + "◇".repeat(4 - feathers);
   rushButton.textContent = "ラッシュ X　最大" + rushPower() * 10;
   rushButton.hidden = busy || rushed || stagger !== 100;
+  const twin = twinReady();
+  const ultimate = $("#ultimate");
+  if (twin && !busy && !ultimate.classList.contains("twin"))
+    announce("共闘奥義・双極月蝕 発動可能");
+  ultimate.classList.toggle("twin", twin && !busy);
   $("#moonName").textContent = ultimateName();
 
   const hint = wolfPlayer()
@@ -916,9 +929,9 @@ function updateCombatPanel() {
   $("#ultimate span").textContent =
     charge === 4
       ? "必中 " +
-        enemyDamage(eclipseDamage(0)) +
+        ultimateDamage(0, false, twin).total +
         "〜" +
-        enemyDamage(eclipseDamage(3))
+        ultimateDamage(3, false, twin).total
       : "成功 " + charge + " / 4";
 }
 async function awaken() {
@@ -1844,6 +1857,7 @@ function start(stage) {
     breaks: 0,
     ravenBreaks: 0,
     quakeHit: false,
+    usedTwin: false,
     stops: 0,
   };
   if (wolfPlayer()) {
@@ -1908,7 +1922,9 @@ function start(stage) {
   else if (wolfPlayer() && duel())
     enemy.replaceChildren(copyPose(3, "wolf"), copyPose(4, "blow"));
   else enemy.replaceChildren(sprites[w + 1], sprites[w + 5]);
-  warm([...foePoses(encounter), ...heroPoses()]);
+  const allies = route === fullRoute && roundIndex() >= 2
+    ? [sprites[3], sprites[17], sprites[wolfPlayer() ? 8 : 15]] : [];
+  warm([...foePoses(encounter), ...heroPoses(), ...allies]);
   if (sovereign) {
     announce("♛ 覇王種 降臨");
     tone(115, 32, 1.7, 0.35, "triangle");
@@ -3292,13 +3308,82 @@ function pulseSound(result, index) {
     setTimeout(() => tone(205, 165, 0.16, 0.23, "triangle"), 110);
   } else tone(365, 86, 0.54, 0.24, "triangle");
 }
+function ultimateDamage(successes, critical, twin) {
+  const first = enemyDamage(eclipseDamage(successes), critical);
+  const follow = twin ? Math.round(first * (successes === 3 ? 1 : 0.5)) : 0;
+  return { first, follow, total: first + follow };
+}
+
+function twinPortrait(wolf) {
+  const panel = document.createElement("div");
+  panel.className = "portrait " + (wolf ? "emerald" : "azure");
+  panel.append(copyPose(wolf ? 17 : 3, "portraitArt"));
+  return panel;
+}
+
+async function partnerStrike(amount, perfect) {
+  const raven = wolfPlayer();
+  const ally = copyPose(raven ? 8 : 15, "partner");
+  const color = raven ? "#88ceff" : "#81ffca";
+  ally.style.color = color;
+  field.append(ally);
+  hero.style.opacity = "0.38";
+  const still = reducedMotion.matches;
+  const approach = raven ? "translate(-50%, -52%) rotate(-18deg)" : "translateX(-78%)";
+  draw(raven ? "レイブン　◆　黒翼一閃" : "アイン・ウォルフ　◆　魔角貫突");
+  if (!still) {
+    noise(450, 4200, 0.3, 0.3);
+    for (let i = 0; i < 12; i++) {
+      const mote = document.createElement("i");
+      mote.style.cssText = "position:absolute;pointer-events:none;left:" +
+        (10 + i * 3) + "%;top:" + (34 + (i * 13) % 32) +
+        "%;width:4vw;height:0.6vw;border-radius:100% 0;background:" +
+        (raven ? "#090921" : "#97ffdf") + ";box-shadow:0 0 6px " + color;
+      field.append(mote);
+      mote.animate([
+        { transform: raven ? "rotate(30deg)" : "none" },
+        { transform: raven ? "translate(-10vw,16vh) rotate(210deg)" : "translateX(30vw)", opacity: 0 }
+      ], { duration: 480 + i * 22, easing: "ease-out" }).onfinish = () => mote.remove();
+    }
+    await ally.animate([
+      { transform: approach, opacity: 0 },
+      { opacity: 1, offset: 0.35 },
+      { transform: "none", opacity: 1 },
+    ], { duration: 370, easing: "ease-in" }).finished;
+    bladeTrail(enemy, "rise", "#81ffca");
+    bladeTrail(enemy, "cleave", "#88ceff");
+    if (perfect) {
+      bladeTrail(enemy, "sweepCut", "#ffe584");
+      spark(enemy, "#ffe584");
+    }
+    impactCamera(raven ? "dive" : "thrust", true, perfect);
+  }
+  impactSound(raven ? "dive" : "thrust", true);
+  tone(120, 32, 0.38, 0.23, "triangle");
+  effect(enemy, "−" + amount, color);
+  if (perfect && !still) {
+    field.animate([{ boxShadow: "inset 0 0 10vh #ffda75ac" }, { boxShadow: "none" }], 420);
+  }
+  await wait(still ? 480 : 150);
+  await ally.animate([{ opacity: 1 }, { opacity: 0 }], 270).finished;
+  ally.remove();
+  hero.style.removeProperty("opacity");
+}
+
 async function eclipse() {
+  const twin = twinReady();
+  const name = ultimateName();
+  if (twin) $("#pulseName").textContent = name;
   charge = 0;
   main.classList.add("eclipse");
-  $("#cutName").textContent = ultimateName();
+  main.classList.toggle("twinCast", twin);
+  $("#cutName").textContent = name;
   const cut = $("#cut");
-  if (!cut.querySelector("img"))
-    cut.prepend(sprites[wolfPlayer() ? 17 : 3].cloneNode());
+  cut.classList.toggle("duet", twin);
+  $("#cut small").textContent = twin ? "TWIN ECLIPSE" : wolfPlayer() ? "JUDGMENT" : "ECLIPSE";
+  cut.replaceChildren(cut.querySelector("span"));
+  if (twin) cut.prepend(twinPortrait(wolfPlayer()), twinPortrait(!wolfPlayer()));
+  else cut.prepend(sprites[wolfPlayer() ? 17 : 3].cloneNode());
   cut.hidden = false;
   tone(84, 420, 1.2, 0.2, "triangle");
   await cut.animate(
@@ -3308,9 +3393,11 @@ async function eclipse() {
       { opacity: 1, offset: 0.82 },
       { opacity: 0 },
     ],
-    1100,
+    twin ? 1500 : 1100,
   ).finished;
   cut.hidden = true;
+  cut.querySelectorAll(".portrait").forEach(panel => panel.remove());
+  cut.classList.remove("duet");
   if (wolfPlayer()) {
     spark(hero, "#90ffdf");
     spark(enemy, "#c9ffff");
@@ -3344,7 +3431,6 @@ async function eclipse() {
     1300,
   );
   await wait(320);
-  const name = ultimateName();
   let success = 0;
   for (const [i, time] of [1200, 1020, 860].entries()) {
     draw("「今！」でSpace または" + name + "をタップ");
@@ -3386,15 +3472,15 @@ async function eclipse() {
     await wait(460);
     delete response.dataset.judgment;
   }
-  const amount = eclipseDamage(success);
   const critical = rollCritical();
+  const damage = ultimateDamage(success, critical, twin);
   if (success === 3) stats.perfectMoon = true;
   response.dataset.judgment = "summary";
   ring.textContent = "威力 ＋" + success * pulseBonus();
   $("#hint").textContent =
-    (success === 3 && !wolfPlayer() ? "皆既月蝕" : name) +
+    (!twin && success === 3 && !wolfPlayer() ? "皆既月蝕" : name) +
     (critical ? "　会心 " : "　総ダメージ ") +
-    enemyDamage(amount, critical);
+    damage.total;
   await wait(1000);
   response.hidden = true;
 
@@ -3411,16 +3497,21 @@ async function eclipse() {
     ],
     1100,
   );
-  await strike(
-    amount,
-    wolfPlayer() ? 25 + 10 * success : 16 + 3 * success,
-    true,
-    false,
-    finalMotion,
-    critical,
-  );
+  const boosted = stagger === 100;
+  await hit(hero, enemy, damage.first, true, finalMotion, critical);
+  if (twin) {
+    await partnerStrike(damage.follow, success === 3);
+    stats.usedTwin = true;
+    announce("TOTAL " + damage.total);
+    draw(twinName + "　総ダメージ " + damage.total);
+    await wait(620);
+  }
+  life = Math.max(0, life - damage.total);
+  await resolveStrike(wolfPlayer() ? 25 + 10 * success : 16 + 3 * success,
+    boosted, false, critical);
   setHeat(0);
-  main.classList.remove("eclipse");
+  $("#pulseName").textContent = wolfPlayer() ? "断罪乱舞" : "月蝕";
+  main.classList.remove("eclipse", "twinCast");
 }
 async function act(i) {
   if (busy || guide.open || scope.open || buttons[i].disabled) return;

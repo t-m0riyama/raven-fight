@@ -18,6 +18,7 @@ const { pathToFileURL } = require("node:url");
     await p.goto(pathToFileURL(require.resolve("../index.html")).href + "?route=classic");
     await p.tap("#trophies");
     assert(await p.isDisabled("#wolfChoice"));
+    assert.doesNotMatch(await p.innerText("#trophyList"), /双刃の共鳴/);
     await p.tap("#closeHall");
     await p.tap("#begin");
     await p.evaluate(() => end(true));
@@ -39,6 +40,7 @@ const { pathToFileURL } = require("node:url");
     await p.tap("#home");
     await p.tap("#trophies");
     assert.match(await p.innerText("#trophyList"), /RANK 20/);
+    assert.match(await p.innerText("#trophyList"), /◇ 双刃の共鳴/);
     await p.tap("#wolfChoice");
     assert.equal(
       await p
