@@ -1084,8 +1084,8 @@ rushButton.onclick = async () => {
       if (katana()) quickDraw(cut);
       bladeTrail(enemy, cut, "#7efaff");
       spark(enemy, "#96edff", 28 + Math.random() * 44, 32 + Math.random() * 32);
-      if (chargedWolf()) discharge(count === 8 ? "heavy" : "short");
-      else impactSound("slash", count === 8, count < 8);
+      const contact = impactSound("slash", count === 8, count < 8);
+      if (chargedWolf()) discharge(count === 8 ? "heavy" : "short", contact);
       flurry.textContent = count + " HIT　−" + total;
       draw("ブレイクラッシュ　" + count + " / 8");
       if (count === 8 || !life) {
@@ -1752,8 +1752,10 @@ function shootBat(i) {
     attackPose("sweepCut", false);
     bladeTrail(enemy, "sweepCut", "#c8f4ff");
     impactSound("sweepCut", true);
-  } else if (chargedWolf()) discharge("hit");
-  else impactSound("shot", true);
+  } else {
+    const contact = impactSound("shot", true);
+    if (chargedWolf()) discharge("hit", contact);
+  }
   judgeHeat(i === swarm.core);
   if (i === swarm.core) {
     stats.batShot = true;
@@ -1925,9 +1927,9 @@ async function fire(i) {
   if (katana()) {
     bladeTrail($("#sight"), "sweepCut", "#c8f4ff");
     impactSound("sweepCut", true);
-  } else if (chargedWolf()) discharge("hit", false);
-  else {
-    impactSound("shot", true);
+  } else {
+    const contact = impactSound("shot", true);
+    if (chargedWolf()) discharge("hit", contact, false);
     tone(135, 20, 0.42, 0.35, "triangle");
     noise(6500, 110, 0.4, 0.47);
   }
@@ -2500,41 +2502,52 @@ function effectBus() {
   }
   return effects;
 }
-// A sharp arc followed by uneven, rapidly decaying bursts of electrical buzz.
-function discharge(kind, showShock = true) {
-  const heavy = kind === "heavy" || kind === "final";
-  if (showShock) shockEnemy(heavy);
+// Keep the flash on contact, but confine the electrical sound to the second half.
+function discharge(kind, impactDuration, showShock = true) {
+  if (showShock) shockEnemy(kind === "heavy" || kind === "final");
   if (!audio || muted) return;
-  const duration = { short: .105, hit: .24, heavy: .36, final: .56 }[kind];
+  const midpoint = impactDuration / 2;
+  const duration = Math.min(midpoint, { short: .09, hit: .18, heavy: .23, final: .32 }[kind]);
   const rate = audio.sampleRate;
   const buffer = audio.createBuffer(1, Math.ceil(rate * duration), rate);
   const samples = buffer.getChannelData(0);
-  let phase = 0, next = 0, burst = 0, pitch = 0, hiss = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const t = i / rate;
-    if (t >= next) {
-      burst = t;
-      next += .009 + Math.random() * .036;
-      pitch = 95 + Math.random() * 95;
+  const tau = 2 * Math.PI;
+  // A short, lower pop under the bright crack gives each spark a distinct attack.
+  for (let t = .032; t < duration - .024; t += .095) {
+    for (const delay of [0, .018 + Math.random() * .014]) {
+      const start = Math.floor((t + delay) * rate);
+      const level = (delay ? 1.05 : 1.54) * (1 - t / duration * .5);
+      let fizz = 0;
+      for (let i = start; i < Math.min(samples.length, start + rate * .022); i++) {
+        const age = (i - start) / rate;
+        fizz += .46 * (Math.random() * 2 - 1 - fizz);
+        const snap = Math.sin(tau * age * (2760 - 58000 * age));
+        const pop = Math.sin(tau * 720 * age) * Math.exp(-310 * age);
+        const envelope = (1 - Math.exp(-18000 * age)) * Math.exp(-420 * age);
+        samples[i] += level * (fizz + .58 * snap + .72 * pop) * envelope;
+      }
     }
-    const age = t - burst;
-    const spark = Math.exp(-age * 320);
-    phase += 2 * Math.PI * (pitch + 620 * spark) / rate;
-    hiss += .48 * (Math.random() * 2 - 1 - hiss);
-    const buzz = Math.tanh(4 * Math.sin(phase + .7 * Math.sin(phase * 5)));
-    const decay = Math.exp(-age * 80) * (1 - t / duration);
-    samples[i] = decay * (.24 * buzz + (.44 + spark) * hiss);
+  }
+  // A faint band of noise links the sparks without a sustained pitched note.
+  let low = 0, high = 0;
+  const slow = 1 - Math.exp(-tau * 280 / rate);
+  const fast = 1 - Math.exp(-tau * 2100 / rate);
+  for (let i = 0; i < samples.length; i++) {
+    const noise = Math.random() * 2 - 1;
+    low += slow * (noise - low);
+    high += fast * (noise - high);
+    samples[i] += (high - low) * .32 * (1 - i / samples.length) ** 2;
   }
   const source = audio.createBufferSource(), gain = audio.createGain();
   source.buffer = buffer;
-  gain.gain.value = kind === "short" ? .38 : heavy ? .95 : .72;
+  gain.gain.value = { short: .045, hit: .085, heavy: .10, final: .12 }[kind];
   source.connect(gain).connect(effectBus());
-  source.start();
+  source.start(audio.currentTime + midpoint);
 }
-
 // Short contacts in a flurry leave space for the last blade to ring.
 function impactSound(kind, heavy = false, short = false, volume = 1) {
   if (muted || !audio) return;
+  let duration = short ? .2 : heavy ? .52 : .35;
   const blunt = kind === "punch" || kind === "kick";
   const steel = !blunt && kind !== "shot" && kind !== "finish";
   // Reserve sustained steel resonance for clashes and armor breaks.
@@ -2574,6 +2587,7 @@ function impactSound(kind, heavy = false, short = false, volume = 1) {
             ? 1.08
             : 1;
     source.playbackRate.value = weight * rate * (0.965 + Math.random() * 0.07);
+    if (!short) duration = buffer.duration / source.playbackRate.value;
     gain.gain.setValueAtTime((short ? 0.44 : heavy ? 1.2 : 1) * volume, now);
     source.connect(gain).connect(effectBus());
     source.start(now);
@@ -2593,6 +2607,7 @@ function impactSound(kind, heavy = false, short = false, volume = 1) {
     if (!buffer || kind === "shot" || kind === "finish")
       noise(1400, 90, 0.35, 0.73, true);
   }
+  return duration;
 }
 function shatter() {
   impactSound("break", true);
@@ -3241,7 +3256,7 @@ async function hit(a, b, n, special = false, motion, critical = false) {
   const contactVolume =
     a === hero && main.classList.contains("eclipse") ? 0.8 : 1;
   const electric = a === hero && chargedWolf();
-  if (cut && !electric) {
+  if (cut) {
     noise(5200, 640, 0.22, 0.31 * contactVolume, true);
     noise(1420, 130, 0.38, 0.6 * contactVolume, true);
   }
@@ -3253,14 +3268,15 @@ async function hit(a, b, n, special = false, motion, critical = false) {
   const judgment =
     a === hero && wolfPlayer() && main.classList.contains("eclipse");
   if (judgment) judgmentHit(3);
-  else if (electric) discharge(critical || special || n >= life ? "heavy" : "hit");
-  else
-    impactSound(
+  else {
+    const contact = impactSound(
       a === enemy && gald() ? "kick" : kind,
       critical || special || n >= (a === hero ? life : hp),
       false,
       contactVolume,
     );
+    if (electric) discharge(critical || special || n >= life ? "heavy" : "hit", contact);
+  }
   if (!reducedMotion.matches && a === hero) {
     const freeze = hero
       .getAnimations({ subtree: true })
@@ -3330,7 +3346,7 @@ async function hit(a, b, n, special = false, motion, critical = false) {
       })),
       260,
     ).onfinish = () => line.remove();
-    if (j > 0 && !judgment && !electric) {
+    if (j > 0 && !judgment) {
       const last = j === trails - 1;
       impactSound(melee ? kind : "slash", last, !last, contactVolume);
     }
@@ -3797,8 +3813,8 @@ async function end(win) {
 // The horn combo lands with a short body impact and a lower, longer follow-through.
 function judgmentHit(index) {
   const final = index === 3;
-  if (chargedWolf()) return discharge(final ? "final" : "hit");
-  impactSound(index % 2 ? "kick" : "punch", true, false, final ? 1.08 : 0.94);
+  const contact = impactSound(index % 2 ? "kick" : "punch", true, false, final ? 1.08 : 0.94);
+  if (chargedWolf()) discharge(final ? "final" : "hit", contact);
   noise(680, 88, 0.14, 0.36, true);
   tone(174 - index * 11, 55, final ? 0.42 : 0.26, 0.31, "triangle");
   if (index >= 2)
