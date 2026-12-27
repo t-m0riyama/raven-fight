@@ -1873,6 +1873,7 @@ function start(stage) {
   else if (wolfPlayer() && duel())
     enemy.replaceChildren(copyPose(3, "wolf"), copyPose(4, "blow"));
   else enemy.replaceChildren(sprites[w + 1], sprites[w + 5]);
+  warm([...foePoses(encounter), ...heroPoses()]);
   if (sovereign) {
     announce("♛ 覇王種 降臨");
     tone(115, 32, 1.7, 0.35, "triangle");
@@ -3820,9 +3821,53 @@ for (let j = 0; j < 27; j++) {
 async function pose(src, name) {
   const img = new Image();
   img.className = "pose " + name;
-  img.src = src;
-  await img.decode();
+  // Decoding every pose here would keep about 170 MB of pixels; warm() prepares them in turn.
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error("Could not load pose " + name));
+    img.src = src;
+  });
   return img;
+}
+// Draw images almost invisibly before their first use, so a new move does not
+// wait for decoding and upload. Never compete with a timed input.
+const warmup = document.createElement("div");
+warmup.id = "warmup";
+warmup.setAttribute("aria-hidden", "true");
+main.append(warmup);
+const cold = new Set();
+let warming = false;
+async function warm(images) {
+  for (const image of images) cold.add(image);
+  if (warming) return;
+  warming = true;
+  for (const image of cold) {
+    while (input) await wait(100);
+    const copy = image.cloneNode();
+    copy.className = "";
+    warmup.replaceChildren(copy);
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    cold.delete(image);
+  }
+  warmup.replaceChildren();
+  warming = false;
+}
+const heroPoses = () =>
+  (wolfPlayer() ? [1, 15, 16, 17] : [3, 4, 7, 8, 10, 11, 12, 13, 14]).map(
+    (i) => sprites[i],
+  );
+// Include poses that replace the first one during the battle.
+function foePoses(stage) {
+  const [poses, ...downs] = {
+    gald: [[18, 19], "gald"],
+    duel: wolfPlayer() ? [[3, 4], "raven"] : [[1, 5], "wolf"],
+    vesper: [[20], "vesper"],
+    boss: [[6, 9], "morglan", "ascended"],
+  }[stage];
+  return [
+    ...poses.map((i) => sprites[i]),
+    ...downs.map((name) => downPoses[name].image),
+  ];
 }
 
 function copyPose(index, name) {
@@ -3883,6 +3928,7 @@ function showTitle() {
     : "月蝕の橋";
   hero.replaceChildren(wolfPlayer() ? wolfIdle() : sprites[0]);
   enemy.replaceChildren();
+  warm([...heroPoses(), ...foePoses(route[0])]);
   $("#begin").textContent = "戦闘開始";
   $("#begin").disabled = false;
 }
