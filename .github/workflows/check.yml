@@ -1,0 +1,24 @@
+# Only index.html is published, so a src/ change without a rebuild would never reach players.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 build.py
+      - name: index.html matches src/ and assets/
+        run: |
+          if ! git diff --quiet -- index.html; then
+            echo "::error::index.html is out of date. Run python3 build.py and commit the result."
+            exit 1
+          fi
