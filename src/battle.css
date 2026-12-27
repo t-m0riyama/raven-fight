@@ -545,6 +545,7 @@ i {
 }
 @media (prefers-reduced-motion: reduce) {
   canvas,
+  main.opening #hero .wolfIdle,
   i,
   #sky {
     animation: none;
@@ -3288,6 +3289,12 @@ main:not(.opening) #trophies {
   object-fit: contain;
   object-position: center bottom;
 }
+/* Move Wolf and his blade together, even when awakening starts mid-breath. */
+@media (prefers-reduced-motion: no-preference) {
+  main.wolfPlayer[data-encounter]:not([data-view]) #hero {
+    animation: breathe 2.6s ease-in-out infinite alternate;
+  }
+}
 main[data-view] .wolfIdle {
   opacity: 0;
 }
@@ -4164,6 +4171,7 @@ main.wings:not(.wolfPlayer) #hero.striking[data-motion="sweepCut"] .sweepCut {
   box-shadow: 0 0 9px #59cfff;
 }
 main.wings.wolfPlayer #hero .bolt {
+  animation: none;
   pointer-events: none;
   transition: none;
   filter: none;

@@ -37,10 +37,25 @@ const { pathToFileURL } = require("node:url");
       main.classList.remove("opening");
       rollRare = rollCritical = rollGuard = rollCounter = () => false;
       start("gald");
+    });
+    const breathing = () => p.evaluate(() => getComputedStyle(hero).animationName);
+    assert.equal(await breathing(), "breathe");
+    await p.evaluate(() => {
       wings = 1;
       draw("");
     });
     assert.equal(await p.locator("#hero .bolt").count(), 5);
+    assert.equal(await breathing(), "breathe");
+    assert.equal(await p.locator(".bolt.guard").evaluate(el => getComputedStyle(el).animationName), "none");
+    for (const view of ["attack", "defend"]) {
+      await p.evaluate(view => { main.dataset.view = view; }, view);
+      assert.equal(await breathing(), "none");
+    }
+    await p.evaluate(() => { delete main.dataset.view; });
+    await p.emulateMedia({reducedMotion: "reduce"});
+    assert.equal(await breathing(), "none");
+    await p.emulateMedia({reducedMotion: "no-preference"});
+    assert.equal(await breathing(), "breathe");
     await p.waitForTimeout(850);
     if (process.env.PREVIEW) await p.screenshot({path:"/tmp/bolt.jpg"});
     assert.deepEqual(await p.evaluate(async () => {
