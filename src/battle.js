@@ -954,6 +954,16 @@ function enemyDamage(base, critical = false, counter = false) {
     guardedDamage(criticalDamage(counter ? base : amplified(base), critical)),
   );
 }
+const katana = () => wings > 0 && !wolfPlayer();
+function rollThunder(roll = Math.random()) {
+  return roll < 0.15;
+}
+async function thunderStrike() {
+  announce("雷撃追撃");
+  await wait(460);
+  await strike(Math.ceil(skillDamage(1) / 2), 0, false, true, "thrust");
+}
+
 function gainWing() {
   if (!wings) feathers = Math.min(4, feathers + 1);
 }
@@ -1070,7 +1080,9 @@ rushButton.onclick = async () => {
         spark(enemy, "#ffda78");
         tone(105, 31, 0.35, 0.24, "triangle");
       }
-      bladeTrail(enemy, ["rise", "cleave", "sweepCut"][count % 3], "#7efaff");
+      const cut = ["rise", "cleave", "sweepCut"][count % 3];
+      if (katana()) quickDraw(cut);
+      bladeTrail(enemy, cut, "#7efaff");
       spark(enemy, "#96edff", 28 + Math.random() * 44, 32 + Math.random() * 32);
       impactSound("slash", count === 8, count < 8);
       flurry.textContent = count + " HIT　−" + total;
@@ -1095,8 +1107,75 @@ rushButton.onclick = async () => {
   draw("ラッシュ終了　◆　" + breakLabel());
 };
 flurry.onclick = () => rushTap?.();
+// Coordinates along the blade in each unscaled Wolf sprite, before mirroring.
+const bladeAxes = {
+  guard: [.55, .42, .09, .59],
+  thrust: [.73, .29, .99, .29],
+  sweepCut: [.75, .55, .99, .91],
+  cleave: [.75, .55, .99, .91],
+  dodge: [.47, .29, .94, .13],
+};
+function lightning(kind, sprite) {
+  const bolt = document.createElement("canvas");
+  bolt.className = "pose bolt " + kind;
+  const w = bolt.width = 480;
+  const h = bolt.height = Math.round(w * sprite.naturalHeight / sprite.naturalWidth);
+  const [x, y, u, v] = bladeAxes[kind];
+  const ctx = bolt.getContext("2d");
+  ctx.translate(x * w, y * h);
+  ctx.rotate(Math.atan2((v-y)*h, (u-x)*w));
+  const length = Math.hypot((u-x)*w, (v-y)*h);
+  ctx.shadowColor = "#008cff";
+  ctx.shadowBlur = 14;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let i = 1; i <= 16; i++) {
+      const a = length * i / 16;
+      const b = side * [4, 15, 7, 10, -2][i % 5];
+      ctx.lineTo(a, b);
+      if (i % 5 === 2) {
+        ctx.lineTo(a - 10, b + side * 14);
+        ctx.lineTo(a + 8, b + side * 30);
+        ctx.moveTo(a, b);
+      }
+    }
+    ctx.strokeStyle = "#278dff";
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.strokeStyle = "#efffff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  return bolt;
+}
+
+function equipAwakening() {
+  const guard = hero.querySelector("img.guard");
+  if (!guard) return;
+  if (wolfPlayer()) {
+    if (!wings) hero.querySelectorAll(".bolt").forEach(el => el.remove());
+    else if (!hero.querySelector(".bolt"))
+      for (const kind of Object.keys(bladeAxes))
+        hero.append(lightning(kind, hero.querySelector("img." + kind)));
+    return;
+  }
+  if (katana() === (guard === sprites[21])) return;
+  // Keep the original motion keys for timing, trails, and afterimages.
+  for (const [kind, normal, drawn] of [
+    ["guard", 3, 21], ["sweepCut", 13, 22], ["cleave", 14, 23],
+    ["thrust", 4, 22], ["rise", 7, 23], ["dive", 8, 23], ["dodge", 10, 21],
+  ]) {
+    const replacement = !wings ? sprites[normal] :
+      kind === "guard" ? sprites[21] : copyPose(drawn, kind);
+    hero.querySelector("." + kind).replaceWith(replacement);
+  }
+  if (wings) hero.append(sprites[24]);
+  else sprites[24].remove();
+}
 function updateCombatPanel() {
   main.classList.toggle("wings", wings > 0);
+  equipAwakening();
   wingButton.disabled = busy || feathers < 4 || !!wings;
   wingButton.textContent = wings
     ? spirit() + "覚醒　残り " + wings
@@ -1298,7 +1377,7 @@ async function strike(
 async function multiSlash() {
   const wolf = wolfPlayer();
   const name = wolf ? "魔角三連斬" : "黒羽斬";
-  const first = wolf ? "cleave" : blackFeatherMotion();
+  const first = wolf ? "cleave" : katana() ? "cleave" : blackFeatherMotion();
   const motions = wolf
     ? [first, "sweepCut", "thrust"]
     : [first, first === "cleave" || first === "dive" ? "sweepCut" : "cleave"];
@@ -1614,7 +1693,11 @@ function shootBat(i) {
   fired = true;
   mp--;
   scope.close();
-  impactSound("shot", true);
+  if (katana()) {
+    attackPose("sweepCut", false);
+    bladeTrail(enemy, "sweepCut", "#c8f4ff");
+    impactSound("sweepCut", true);
+  } else impactSound("shot", true);
   judgeHeat(i === swarm.core);
   if (i === swarm.core) {
     stats.batShot = true;
@@ -1669,6 +1752,11 @@ function downKey() {
 }
 function aim() {
   if (busy || fired || mp < 1 || guide.open || scope.open) return;
+  const title = katana() ? "飛翔斬" : "精密射撃";
+  $("#aimHeading").firstChild.nodeValue = title;
+  scope.setAttribute("aria-label", title);
+  scope.classList.toggle("iai", katana());
+  $("#gun").src = katana() ? sprites[22].src : wolfPlayer() ? sprites[15].src : ravenGun;
   if (swarm) return batSight();
   scope.classList.remove("batMode");
   const canvas = $("#quarry"),
@@ -1778,9 +1866,14 @@ async function fire(i) {
       ],
       420,
     );
-  impactSound("shot", true);
-  tone(135, 20, 0.42, 0.35, "triangle");
-  noise(6500, 110, 0.4, 0.47);
+  if (katana()) {
+    bladeTrail($("#sight"), "sweepCut", "#c8f4ff");
+    impactSound("sweepCut", true);
+  } else {
+    impactSound("shot", true);
+    tone(135, 20, 0.42, 0.35, "triangle");
+    noise(6500, 110, 0.4, 0.47);
+  }
   spark(
     $("#sight"),
     "#ffd899",
@@ -1852,7 +1945,8 @@ async function jumpCounter(guarding) {
     );
   }
   await wait(260);
-  await strike(counterPower(skillDamage(1), guarding), 32, false, true);
+  await strike(counterPower(skillDamage(1), guarding), 32, false, true,
+    katana() ? "dive" : undefined);
   draw("薙ぎ払いを飛び越えて反撃！");
 }
 
@@ -1938,6 +2032,7 @@ function draw(msg) {
     : mp === 0
       ? "射撃　MP不足"
       : "◎ 精密射撃 F ・ MP 1";
+  if (katana()) aimButton.textContent = aimButton.textContent.replace(/(精密)?射撃/, "飛翔斬");
   $("#wave").textContent =
     (night ? modeName() + "  0" : "BATTLE  0") +
     (roundIndex() + 1) +
@@ -2018,7 +2113,7 @@ function draw(msg) {
       ? "装甲崩壊　ダメージ×1.3"
       : "岩石装甲 −30%　崩し×1.5"
     : swarm
-      ? "蝙蝠 " + swarm.ids.length + "匹　◆ 精密射撃で本体を狙え"
+      ? "蝙蝠 " + swarm.ids.length + "匹　◆ " + (katana() ? "飛翔斬" : "精密射撃") + "で本体を狙え"
       : "吸血 50%　攻撃＋" + thirst * 3;
   updateCombatPanel();
   $("#log").textContent = msg;
@@ -2231,7 +2326,7 @@ function start(stage) {
     gald()
       ? lowName() + "で装甲を砕こう　◆　ブレイク蓄積1.5倍"
       : vampire()
-        ? "吸血に注意　◆　分裂したら精密射撃"
+        ? "吸血に注意　◆　分裂したら" + (katana() ? "飛翔斬" : "精密射撃")
         : abyss()
           ? "冥月　◆　血月をも超える闇。秘宝を頼りに生き延びろ。"
         : night
@@ -2587,7 +2682,7 @@ const ravenMotion = ravenPicker(),
       ? Math.random() < 0.65
         ? "thrust"
         : "sweepCut"
-      : ravenMotion(),
+      : katana() ? "sweepCut" : ravenMotion(),
   foeMotion = motionPicker();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const swings = {
@@ -2687,6 +2782,17 @@ function poseBlend(kind, duration, enter, hold) {
       duration,
     );
   }
+  if (wolfPlayer() && wings) {
+    hero.querySelector(".bolt." + kind)?.animate(fades, duration);
+    hero.querySelector(".bolt.guard")?.animate(
+      fades.map(f => ({ ...f, opacity: 1 - f.opacity })), duration);
+  }
+  if (katana() && ["cleave", "dive", "rise"].includes(kind))
+    pose.animate([
+      { rotate: kind === "rise" ? "18deg" : "-12deg", offset: enter * .35 },
+      { rotate: kind === "rise" ? "-8deg" : "13deg", offset: enter },
+      { rotate: "0deg", offset: 1 },
+    ], duration);
   const animation = pose.animate(fades, duration);
   hero.querySelector(".guard").animate(
     fades.map((f) => ({ ...f, opacity: 1 - f.opacity })),
@@ -2749,7 +2855,18 @@ function silhouette(pose) {
   copy.className = "echo";
   return copy;
 }
+// Short cuts fit between taps without delaying or releasing the next pose.
+let quickBlend;
+function quickDraw(kind) {
+  if (reducedMotion.matches) return;
+  quickBlend?.cancel();
+  hero.dataset.motion = kind;
+  hero.classList.add("striking");
+  quickBlend = poseBlend(kind, 230, .19, .63);
+  quickBlend.onfinish = () => hero.classList.remove("striking");
+}
 function attackPose(kind, special) {
+  quickBlend?.cancel();
   const move = swings[kind];
   const duration = move.delay + (special ? 675 : 455);
   const impact = move.delay / duration;
@@ -3067,7 +3184,13 @@ async function hit(a, b, n, special = false, motion, critical = false) {
     });
   }
   impactCamera(kind, a === hero, special || critical);
-  const color = critical
+  if (a === hero && wings && wolfPlayer() && !reducedMotion.matches) {
+    spark(b, "#adf6ff");
+    bladeTrail(b, kind, "#79ccff");
+  }
+  const color = a === hero && wings
+    ? wolfPlayer() ? "#bbfaff" : "#e0f5ff"
+    : critical
     ? "#ffbf39"
     : a === hero && wolfPlayer()
       ? "#78ffdf"
@@ -3742,7 +3865,11 @@ async function eclipse() {
           judgmentHit(i);
         }, swings[step].delay);
         draw(name + "　◆　MP " + mp + " / 5");
-      } else bladeTrail(enemy, ["rise", "dive", "sweepCut"][i], "#a7ccff");
+      } else {
+        const cut = ["rise", "dive", "sweepCut"][i];
+        if (katana()) quickDraw(cut);
+        bladeTrail(enemy, cut, "#a7ccff");
+      }
     }
     pulseSound(result, i);
     if (ok)
@@ -3921,6 +4048,10 @@ async function act(i) {
         1500,
       );
   }
+  // One roll per damaging command, after all native hits and before spending wings.
+  if (wings && wolfPlayer() && life > 0 && life < lifeBefore &&
+      [0, 2, 4, 5].includes(i) && rollThunder())
+    await thunderStrike();
   draw($("#log").textContent);
   await wait(760);
   if (wings && i !== 1) {
@@ -3982,7 +4113,7 @@ async function act(i) {
   const upcoming = hitCount();
   draw(
     unavoidable ? "回避・パリィ不可！　防御（2）→ 輪に合わせて完全防御" : swarm
-      ? "精密射撃で赤い瞳と金の首飾りを狙え！"
+      ? (katana() ? "飛翔斬" : "精密射撃") + "で赤い瞳と金の首飾りを狙え！"
       : stagger === 100
         ? (skipped ? "敵の行動を阻止！　" : "") + breakLabel()
         : danger()
@@ -4196,8 +4327,13 @@ async function enemyTurn(guarding, counter = false) {
       impactSound("parry", true);
 
       enemy.classList.add("blocked");
+      if (katana()) {
+        hero.classList.add("catching");
+        announce(perfect ? "真剣白刃取り　◆　黒翼返し" : "真剣白刃取り");
+      }
       spark(hero, "#ffe597", 69, 39);
       await wait(265);
+      hero.classList.remove("catching");
       mp = Math.min(5, mp + 1);
       if (perfect) {
         spark(hero, "#b4aaff");
@@ -4391,6 +4527,23 @@ for (let j = 0; j < 27; j++) {
     "s";
   field.append(s);
 }
+// Render the exposed steel from the tsuba outward, keeping hands and feet fixed.
+// The blade is isolated against transparency in these two sprite regions.
+async function katanaPose(src, name, x, y, width, height) {
+  const body = await pose(src, name);
+  const frame = document.createElement("canvas");
+  frame.width = body.naturalWidth + (name === "sweepCut" ? 10 : 0);
+  frame.height = body.naturalHeight;
+  const ctx = frame.getContext("2d");
+  ctx.drawImage(body, 0, 0);
+  ctx.clearRect(x, y, width, height);
+  const grip = name === "sweepCut" ? 28 : 96;
+  ctx.translate(x, y + grip);
+  ctx.scale(1.09, 1.13);
+  ctx.drawImage(body, x, y, width, height, 0, -grip, width, height);
+  return pose(frame.toDataURL(), name);
+}
+
 async function pose(src, name) {
   const img = new Image();
   img.className = "pose " + name;
@@ -4421,7 +4574,7 @@ async function warm(images) {
   warming = false;
 }
 const heroPoses = () =>
-  (wolfPlayer() ? [1, 15, 16, 17] : [3, 4, 7, 8, 10, 11, 12, 13, 14]).map(
+  (wolfPlayer() ? [1, 15, 16, 17] : [3, 4, 7, 8, 10, 11, 12, 13, 14, 21, 22, 23, 24]).map(
     (i) => sprites[i],
   );
 // Include poses that replace the first one during the battle.
@@ -4547,6 +4700,10 @@ Promise.all([
   pose("@GOLEM", "monster"),
   pose("@LAVA", "monster"),
   pose("@VAMPIRE", "monster"),
+  pose("@IAIREADY", "guard"),
+  katanaPose("@IAICUT", "sweepCut", 478, 192, 211, 56),
+  katanaPose("@IAIHIGH", "cleave", 324, 0, 296, 107),
+  pose("@IAICATCH", "catchBlade"),
   ...Object.entries(downPoses).map(async ([name, entry]) => {
     entry.image = await pose(entry.src, "down down-" + name);
     return entry.image;

@@ -4040,3 +4040,47 @@ main.twinCast #sky {
 main.twinCast #world {
   background-color: #070719;
 }
+
+/* The sheathed stance replaces the title sprite between commands too. */
+main.wings:not(.wolfPlayer) #hero > canvas,
+main.wings #hero.catching .guard {
+  display: none;
+}
+main.wings:not(.wolfPlayer) #hero .guard,
+main.wings #hero.catching .catchBlade {
+  width: 130%;
+  left: -15%;
+  opacity: 1;
+}
+main.wings #hero.catching .catchBlade {
+  display: block;
+}
+main.wings:not(.wolfPlayer) #hero.striking[data-motion="sweepCut"] .sweepCut {
+  left: -17%;
+  height: 90%;
+  top: 10%;
+}
+#scope.iai #bullet {
+  background: linear-gradient(transparent, white, #85dbff);
+  box-shadow: 0 0 9px #59cfff;
+}
+main.wings.wolfPlayer #hero .bolt {
+  pointer-events: none;
+  transition: none;
+  filter: drop-shadow(0 0 4px #66cdff);
+}
+main.wings.wolfPlayer #hero .bolt.guard {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main.wings.wolfPlayer #hero .bolt {
+    animation: flickerBlade 870ms steps(2) infinite;
+  }
+  main.wings.wolfPlayer #hero.striking .bolt {
+    animation-duration: 230ms;
+  }
+}
+@keyframes flickerBlade {
+  0%, 48%, 66%, 100% { filter: brightness(.8) drop-shadow(0 0 2px #56bfff); }
+  12%, 57%, 90% { filter: brightness(1.7) drop-shadow(0 0 7px #82edff); }
+}
