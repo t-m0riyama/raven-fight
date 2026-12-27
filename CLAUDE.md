@@ -32,6 +32,10 @@ ls tests/*.cjs | xargs -P 2 -I{} node {}             # all tests
 - PNGs are the masters. The build embeds `assets/webp/<token>.webp` and checks the source hash in `manifest.json`, so a stale conversion fails the build. `break-*.webp` files are embedded as they are.
 - `レイブン.png` and `モルグラン.png` have a white background that `sprite()` turns into alpha at load time. They must stay lossless.
 
+## Deployment
+
+`.github/workflows/pages.yml` publishes only `index.html`, and only when a push to `main` changes it. `src/` changes reach players after `build.py` runs and the new `index.html` is committed. To publish again without a change: `gh workflow run pages.yml`.
+
 ## Battle architecture (`src/battle.js`)
 
 One classic script with top-level state and functions, sharing state through globals. CSS reacts to classes and `data-*` attributes on `<main>` (`data-view`, `data-encounter`, `data-heat`, `boss`, `night`, `wings` and so on).
