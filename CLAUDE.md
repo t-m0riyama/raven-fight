@@ -52,7 +52,7 @@ A turn flows through these functions:
 - `pose()` does not decode images. `warm()` decodes the player's and the enemy's poses one at a time at the title and at `start()`, so their first use does not stall. Add new poses to `heroPoses()` or `foePoses()`.
 - Check rendering changes in iOS Safari (the Simulator works), not only Chrome. Painting hidden images drops Safari to about 10 fps, full-size filtered afterimages halve its frame rate during attacks, and without `decoding = "sync"` a fighter can stay blank after an encounter starts.
 - Progress is stored in `localStorage` under `raven.moonbridge.v1`. Validation and defaults near the top keep old saves loading; new fields need a default there.
-- Animations must respect `reducedMotion`.
+- Animations must respect `reducedMotion`. If a phone shows fewer effects than a PC, ask about the OS "Reduce Motion" setting first; no effect is removed by device or screen size.
 
 ## Tests
 
