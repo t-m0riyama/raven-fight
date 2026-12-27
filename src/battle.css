@@ -2573,35 +2573,114 @@ main[data-view="defend"] .wisps {
   background: #7949b7;
   box-shadow: 0 0 34px #ce96ff;
 }
-#response[data-judgment] #ring:before {
+/* Keep the input ring and buttons out of the 460ms verdict and 1s total. */
+#damageLabel,
+#response[data-judgment] #ring:before,
+#response[data-judgment] button {
   display: none;
 }
-#response[data-judgment] button {
-  visibility: hidden;
+#response[data-judgment] {
+  --flash: #93dcff;
+  width: min(96vw, 420px);
+  pointer-events: none;
+  text-shadow: 0 2px 3px #000, 0 0 8px #000, 0 0 16px #060313;
 }
 #response[data-judgment] #ring {
-  font-size: 21px;
-  color: white !important;
+  color: #ffe6a5 !important;
+  font: bold italic clamp(32px, 6vw, 48px)/1 Georgia, serif;
+  margin: 0 auto 10px;
+  width: 100%;
+  height: 1.6em;
+  border: none;
+  box-shadow: none;
+  background: transparent;
 }
-#response[data-judgment="good"] #ring {
-  background: #075344;
-  border-color: #96ffdb;
-  box-shadow: 0 0 24px #67ffd0;
+#response[data-judgment] #hint {
+  background: none;
+  padding: 4px 0;
+  color: #fff2d2;
+  font-size: clamp(13px, 3.6vw, 18px);
+  white-space: normal;
+}
+#response[data-judgment="miss"] {
+  --flash: #ff514d;
 }
 #response[data-judgment="miss"] #ring {
-  background: #671f29;
-  border-color: #ff9486;
-  box-shadow: 0 0 24px #ff726a;
+  color: #ffaca0 !important;
+  text-shadow: 0 2px 4px black, 0 0 16px #de172f;
+}
+#response[data-judgment] #ring:after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 90%;
+  height: 3px;
+  rotate: -6deg;
+  background: linear-gradient(90deg, transparent, var(--flash), white, var(--flash), transparent);
+  filter: drop-shadow(0 0 5px var(--flash));
+}
+.wolfPlayer #response[data-judgment="good"] #ring:after {
+  bottom: -9px;
+  height: 25px;
+  clip-path: polygon(0 65%, 28% 29%, 26% 55%, 54% 5%, 50% 52%, 75% 21%, 72% 45%, 100% 0, 70% 67%, 72% 41%, 46% 82%, 50% 29%, 22% 83%, 25% 46%);
+}
+#response[data-judgment="summary"] #damageLabel {
+  display: block;
+  color: #ffdb8d;
+  font-size: clamp(14px, 3vw, 18px);
+  letter-spacing: .18em;
 }
 #response[data-judgment="summary"] #ring {
-  width: 230px;
-  border-radius: 12px;
-  color: #ffe4a6 !important;
-  background: #171025f5;
+  font-size: clamp(54px, min(17vw, 13vh), 94px);
+  height: 1.2em;
+  margin-bottom: 5px;
+  color: #fff1c7 !important;
 }
-#response[data-judgment="summary"] #hint {
-  font-size: 17px;
-  color: #ffe4a6;
+#response[data-judgment="summary"] #ring:after {
+  --flash: #ffd47e;
+  rotate: 0deg;
+  width: 68%;
+  height: 1px;
+}
+#response.perfectMoon:after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: clamp(162px, min(55vw, 34vh), 248px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  outline: 1px solid #ffda8780;
+  outline-offset: 6px;
+  box-shadow: inset 4px -3px 3px #ffedae, inset 11px -4px 20px #ac72ff88, 0 0 18px #cf9fff88;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #response[data-judgment]:not([data-judgment="summary"]) #ring:after {
+    animation: verdictFlash 460ms ease-out both;
+  }
+  #response[data-judgment="summary"] #ring {
+    animation: damageReveal 1s ease-out both;
+  }
+  #response.perfectMoon:after {
+    animation: moonReveal 1s ease-out both;
+  }
+}
+@keyframes verdictFlash {
+  from { scale: 0 1; opacity: 0; }
+  28%, 62% { scale: 1; opacity: 1; }
+  to { scale: 1.05 .5; opacity: 0; }
+}
+@keyframes damageReveal {
+  from { scale: 1.4; opacity: 0; }
+  14%, 86% { scale: 1; opacity: 1; }
+  to { scale: .94; opacity: 0; }
+}
+@keyframes moonReveal {
+  from { scale: .65; opacity: 0; }
+  24%, 74% { scale: 1; opacity: 1; }
+  to { scale: 1.18; opacity: 0; }
 }
 @media (max-height: 600px) {
   #response.pulse {

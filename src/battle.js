@@ -3449,7 +3449,7 @@ function timing(
       cancelAnimationFrame(frame);
       input = null;
       response.hidden = true;
-      ring.classList.remove("veiled");
+      ring.classList.remove("veiled", "ready");
       main.classList.remove("sweeping");
       // The ultimate spends the heat it started with. Never change the cost mid-animation.
       if (mode !== "pulse") judgeHeat(allowed.includes(result));
@@ -3910,7 +3910,7 @@ async function eclipse() {
     response.dataset.judgment = ok ? "good" : "miss";
     ring.textContent = label;
     $("#hint").textContent = ok
-      ? "成功！　威力 ＋" + pulseBonus()
+      ? "威力 ＋" + pulseBonus()
       : result === "early"
         ? "少し早い！　次は輪が重なるまで待とう"
         : "遅い！　次はもう少し早く";
@@ -3922,14 +3922,16 @@ async function eclipse() {
   const damage = ultimateDamage(success, critical, twin);
   if (success === 3) stats.perfectMoon = true;
   response.dataset.judgment = "summary";
-  ring.textContent = "威力 ＋" + success * pulseBonus();
+  response.classList.toggle("perfectMoon", success === 3);
+  $("#damageLabel").textContent = critical ? "会心　総ダメージ" : "総ダメージ";
+  ring.textContent = damage.total;
   $("#hint").textContent =
     (!twin && success === 3 && !wolfPlayer() ? "皆既月蝕" : name) +
-    (critical ? "　会心 " : "　総ダメージ ") +
-    damage.total;
+    "　威力 ＋" + success * pulseBonus();
   await wait(1000);
   response.hidden = true;
 
+  response.classList.remove("perfectMoon");
   delete response.dataset.judgment;
   const finalMotion = wolfPlayer() ? "thrust" : wings ? "dive" : "cleave";
   const contact = swings[finalMotion].delay / 1100;

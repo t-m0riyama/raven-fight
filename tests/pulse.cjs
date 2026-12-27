@@ -66,6 +66,13 @@ const path = require("node:path");
         check();
       }, perfect);
       await p.waitForSelector("#response[data-judgment=summary]");
+      assert.equal(await p.evaluate(() => getComputedStyle(ring).backgroundColor), "rgba(0, 0, 0, 0)");
+      assert.equal(await p.innerText("#damageLabel"), "総ダメージ");
+      assert.equal(await p.evaluate(() => response.classList.contains("perfectMoon")), perfect);
+      if (process.env.PREVIEW) {
+        await p.waitForTimeout(350);
+        await p.screenshot({path: "/tmp/ultimate-" + perfect + ".jpg"});
+      }
       const result = await p.evaluate(() => [
         ...verdicts,
         $("#hint").textContent,
@@ -80,12 +87,12 @@ const path = require("node:path");
               "pulse",
               "pulse",
               "pulse",
-              "皆既月蝕　総ダメージ 202",
-              "威力 ＋90",
+              "皆既月蝕　威力 ＋90",
+              "202",
               0,
               false,
             ]
-          : ["early", "pulse", "late", "月蝕　総ダメージ 142", "威力 ＋30", 2, true],
+          : ["early", "pulse", "late", "月蝕　威力 ＋30", "142", 2, true],
       );
       await p.waitForFunction(() => !busy);
       assert.equal(await p.evaluate(() => cues.includes(1760)), false);
