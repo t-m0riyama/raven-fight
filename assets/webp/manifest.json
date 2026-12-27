@@ -47,6 +47,22 @@
     "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
     "source": "a0fed99de3ff8908d5a7b989cb923d7da193f23bb07486d95a8bab0cdcdab611"
   },
+  "iaicatch.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "b292ec58b2f9c56fdd314e18ba2ef850ec45b0736d3b18fba80985bd6b453002"
+  },
+  "iaicut.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "d9dbd2d748c11ddc9ab8dab98c96f014832b7d53956ddae6e2eb273bcabb9f5f"
+  },
+  "iaihigh.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "8e6038df88de678dc701592704bf4ed1ebf302e996ef743ecfd153509fc46805"
+  },
+  "iaiready.webp": {
+    "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
+    "source": "3f4d8801091454b4e134afc5e8b27c081de1c1c988b2ddaaa59a73e6d6a79283"
+  },
   "kick.webp": {
     "options": "-q 95 -alpha_q 100 -sharp_yuv -m 6",
     "source": "c956a30176b2c61075613784ec9444292930d472317cc78c1fe73e6521e49cb3"
