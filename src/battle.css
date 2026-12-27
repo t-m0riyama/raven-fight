@@ -1393,6 +1393,10 @@ main.opening #titleScreen {
 #begin {
   margin-top: 5vh;
 }
+#reset {
+  font-size: 14px;
+  padding: 8px;
+}
 #upgrade,
 #confirm {
   background: linear-gradient(100deg, #402f1e, #674a27);

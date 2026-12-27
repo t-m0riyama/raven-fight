@@ -1387,20 +1387,27 @@ function displayRank() {
     "ランク " + currentRank() + "　｜　能力強化　" + points() + " pt";
 }
 const training = $("#level");
-let draft;
+// `floor` is how far the minus buttons go: the confirmed points, or zero after a reset.
+let draft, floor;
+const resetUnlocked = () => bestRank() >= 20;
 function train() {
   draft = [...progress.spent];
+  floor = [...progress.spent];
   renderDraft();
   training.showModal();
 }
 function renderDraft() {
   $("#available").textContent = "残り " + points(draft) + " pt";
-  $("#confirm").disabled = points() === points(draft);
+  $("#confirm").disabled = draft.every((n, i) => n === progress.spent[i]);
+  $("#reset").disabled = !resetUnlocked() || draft.every((n) => !n);
+  $("#reset").textContent = resetUnlocked()
+    ? "強化をリセット"
+    : "強化をリセット（ランク20で解放）";
   all("#attributes .attribute").forEach((row, i) => {
     row.querySelector("output").textContent =
       value(i) +
       (draft[i] !== progress.spent[i] ? " → " + value(i, draft) : "");
-    row.firstElementChild.disabled = draft[i] === progress.spent[i];
+    row.firstElementChild.disabled = draft[i] === floor[i];
     row.lastElementChild.disabled = points(draft) === 0;
   });
 }
@@ -1435,6 +1442,12 @@ $("#confirm").onclick = () => {
   training.close();
 };
 $("#cancel").onclick = () => training.close();
+// Nothing is saved until the new allocation is confirmed.
+$("#reset").onclick = () => {
+  draft = draft.map(() => 0);
+  floor = [...draft];
+  renderDraft();
+};
 $("#training").onclick = train;
 $("#upgrade").onclick = train;
 
