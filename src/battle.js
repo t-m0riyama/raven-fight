@@ -2836,6 +2836,39 @@ async function hit(a, b, n, special = false, motion, critical = false) {
 function answer(action) {
   if (input) input(action);
 }
+// Some mobile browsers still zoom on repeated taps despite touch-action.
+let tapStart, lastTap;
+function resetTaps() {
+  tapStart = lastTap = null;
+}
+document.addEventListener("touchstart", (e) => {
+  if (e.touches.length !== 1) return resetTaps();
+  tapStart = e.touches[0];
+}, { passive: true });
+document.addEventListener("touchcancel", resetTaps);
+document.addEventListener("touchmove", (e) => {
+  if (!tapStart) return;
+  const finger = e.touches[0];
+  if (Math.hypot(finger.clientX - tapStart.clientX, finger.clientY - tapStart.clientY) > 10)
+    resetTaps();
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!tapStart || e.touches.length) return;
+  tapStart = null;
+  const { clientX: x, clientY: y } = e.changedTouches[0];
+  const previous = lastTap;
+  lastTap = { x, y, time: e.timeStamp };
+  if (
+    !previous || e.timeStamp - previous.time > 350 ||
+    Math.hypot(x - previous.x, y - previous.y) > 40 ||
+    !e.cancelable || e.defaultPrevented
+  ) return;
+
+  e.preventDefault();
+  // Restore the suppressed click, except for actions handled on pointerdown.
+  const control = e.target.closest("button, input, label");
+  if (control && !response.contains(control)) control.click();
+}, { passive: false });
 for (const b of all("#response button")) {
   b.onpointerdown = (e) => {
     if (e.button === 0) {
