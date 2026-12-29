@@ -4328,6 +4328,91 @@ main #enemy > canvas.shockArcs {
 #collection b, #choices b { flex-shrink: 0; }
 #collection em span, #choices em span { white-space: nowrap; }
 
+.combatFx {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: 4;
+}
+#world:has(> .inkFrame) #sky { filter: brightness(.09) grayscale(1); }
+#world:has(> .inkFrame) figure canvas { filter: brightness(0) invert(1) !important; }
+.inkFrame {
+  background: linear-gradient(-19deg, transparent 48%, currentColor 49.8%, white 50%, currentColor 50.3%, transparent 52%);
+  color: #ff163e;
+}
+.inkFrame.lunar { color: #a30023; }
+.inkFrame.returnCut { color: white; }
+.counterShade { background: radial-gradient(ellipse, transparent 15%, #080218ec 80%); }
+.focusLines {
+  inset: -65%;
+  background: repeating-conic-gradient(#fff9 0 .45deg, transparent .7deg 7deg, #fff6 7.2deg 7.4deg, transparent 8deg 13deg);
+  mask-image: radial-gradient(closest-side, transparent 14%, black 44%, transparent);
+}
+.parryWave, .plume, .arcBolt {
+  inset: 39% auto auto 69%;
+  translate: -50% -50%;
+}
+.parryWave {
+  width: 26vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid;
+  box-shadow: 0 0 14px, inset 0 0 12px;
+  animation: waveExpand 245ms ease-out forwards;
+}
+@keyframes waveExpand { from { scale: .1 } to { scale: 1.6 } }
+.plume, .arcBolt {
+  height: 7vmin;
+  width: 2vmin;
+  background: linear-gradient(90deg,#090522 43%,#987bad 48%,#160c2d 54%);
+  border-radius: 100% 0;
+}
+.arcBolt {
+  background: #bfffff;
+  clip-path: polygon(70% 0,35% 46%,100% 38%,0 100%,48% 54%,0 61%);
+}
+.fracture { inset: 50% auto auto 50%; translate: -50% -50%; width: 95vmin; aspect-ratio: 1; }
+.fracture svg {
+  width: 100%;
+  fill: none;
+  stroke: #d6ffff;
+  stroke-width: .35;
+  filter: drop-shadow(0 0 4px #00cbff);
+  animation: splitGlass 150ms ease-out;
+}
+@keyframes splitGlass { from { scale: .08 } 55% { scale: .4 } }
+.fracture i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4vmin;
+  height: 1.6vmin;
+  background: linear-gradient(140deg,white,#28c4ff55);
+  clip-path: polygon(0 50%,100% 0,65% 100%);
+}
+.fracture::after {
+  content: "BREAK";
+  position: absolute;
+  inset: 32% auto auto 50%;
+  translate: -50%;
+  font: italic 1000 8vmin sans-serif;
+  letter-spacing: .12em;
+  color: white;
+  text-shadow: 0 2px 5px #051532,0 0 15px cyan;
+  animation: breakPop 160ms 250ms backwards;
+}
+@keyframes breakPop { from { opacity: 0; scale: .45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .broken .crackFloor {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 91% -8% 0;
+    background: #86efff99;
+    clip-path: polygon(0 80%,24% 38%,35% 56%,54% 17%,49% 41%,70% 52%,100% 0,71% 62%,46% 46%,35% 72%,24% 46%);
+  }
+}
+
     </style>
   </head>
   <body>
@@ -5212,7 +5297,6 @@ function applyPressure(base) {
     enemy.firstElementChild.replaceWith(sprites[19]);
     main.classList.add("molten");
     spark(enemy, "#ff5821");
-    shatter();
     tone(118, 25, 1, 0.36);
   }
   if (swarm) disperse();
@@ -5229,6 +5313,7 @@ function applyPressure(base) {
     burst.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }],
       950).onfinish = () => burst.remove();
   }
+  if (life) fracture();
   return true;
 }
 function steadyRaven(amount) {
@@ -5877,6 +5962,7 @@ function updateCombatPanel() {
         " / 100" +
         (resistance() ? "　耐性" + resistance() + "%" : "");
   main.classList.toggle("broken", stagger === 100);
+  if (stagger !== 100) enemy.querySelector(".crackFloor")?.remove();
   const previousPose = enemy.querySelector(".down");
   const down = stagger === 100 ? downPoses[downKey()].image : null;
   if (previousPose !== down) {
@@ -6113,9 +6199,7 @@ async function resolveStrike(pressure, boosted, counter, critical) {
       return finishingBlow();
     }
     draw("体勢崩壊！ " + breakLabel());
-    announce("BREAK");
     spark(enemy, "#7af7ff");
-    shatter();
     tone(950, 100, 0.6, 0.18, "triangle");
     await wait(760);
   }
@@ -6386,8 +6470,7 @@ async function shootBat(i) {
       await finishingBlow();
       return end(true);
     }
-    announce("本体命中　BREAK");
-    shatter();
+
     draw("強制ブレイク　◆　" + breakLabel());
   } else {
     swarm.ids = swarm.ids.filter((id) => id !== i);
@@ -6579,7 +6662,7 @@ async function fire(i) {
     message = interrupted
       ? "ブレイク！ 敵の手番を阻止"
       : "胴に命中　ブレイク " + stagger + " / 100";
-    if (interrupted) announce("BREAK");
+
   } else {
     disarmed = true;
     message = "腕に命中　次撃の威力 −40%";
@@ -6592,7 +6675,7 @@ async function fire(i) {
       "腕破壊　威力−25%",
     ][i];
     announce("部位破壊");
-    shatter();
+    if (!interrupted) shatter();
     tone(285, 38, 0.6, 0.26, "triangle");
     spark(enemy, "#ffc061");
   }
@@ -6832,6 +6915,7 @@ async function sprite(src) {
 let sprites;
 // The two routes share duel and boss encounters, but award different recovery.
 function start(stage) {
+  clearImpacts();
   encounter = stage === 0 ? "duel" : stage === 1 ? "boss" : stage;
   const round = Number(encounter === "boss");
   const openingRound = roundIndex() === 0 || stage === 0;
@@ -7831,6 +7915,91 @@ function bladeTrail(target, kind, color) {
     300,
   ).onfinish = () => arc.remove();
 }
+function clearImpacts() {
+  document.querySelectorAll(".combatFx, .crackFloor").forEach(node => node.remove());
+}
+
+function combatFx(parent, name, duration) {
+  const node = document.createElement("div");
+  node.className = "combatFx " + name;
+  node.setAttribute("aria-hidden", "true");
+  parent.append(node);
+  const anim = node.animate([{ opacity: 1, offset: 0.55 }, { opacity: 0 }], duration);
+  anim.onfinish = anim.oncancel = () => node.remove();
+  return node;
+}
+
+function impactFrame(critical, special, lethal) {
+  const kind = main.classList.contains("eclipse") ? "lunar"
+    : main.classList.contains("riposte") ? "returnCut"
+    : critical ? "crimson" : "";
+  if (kind) combatFx($("#world"), "inkFrame " + kind, kind === "crimson" ? 33 : 50);
+  else if (special) combatFx(enemy, "focusLines", 50);
+  return kind === "lunar" ? 150 : kind === "returnCut" ? 120
+    : critical ? 110 : special || lethal ? 80 : 38;
+}
+
+function parryFlash(chain, perfect) {
+  const color = perfect ? "#b4aaff" : chain === 1 ? "#ffe597"
+    : chain === 2 ? "#83edff" : "#cf93ff";
+  spark(hero, color, 69, 39);
+  if (chain < 2) return;
+  if (perfect && audio && !muted) {
+    // Leave the metallic attack audible, then duck the music before the counter.
+    for (const track of Object.values(tracks)) {
+      if (!track.target) continue;
+      const gain = track.gain.gain, now = audio.currentTime;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(0, now + 0.12);
+      gain.setValueAtTime(0, now + 0.265);
+      gain.linearRampToValueAtTime(track.target, now + 0.48);
+    }
+  } else if (!perfect) tone(680, 900 + chain * 170, 0.21, 0.09, "triangle");
+  if (reducedMotion.matches) return;
+  if (perfect) {
+    combatFx($("#world"), "counterShade", 265);
+    combatFx(hero, "focusLines", 265);
+  }
+  const wave = combatFx(hero, "parryWave", 245);
+  wave.style.color = color;
+  if (chain < 3 && !perfect) return;
+  const wolf = wolfPlayer();
+  for (let i = 0; i < (innerWidth < 600 ? 5 : 9); i++) {
+    const mote = combatFx(hero, wolf ? "arcBolt" : "plume", 400);
+    mote.style.rotate = i * 137 + "deg";
+    mote.animate([{ transform: "translateY(0)" }, { transform: "translateY(-22vmin)" }], 400);
+  }
+}
+
+function fracture() {
+  if (reducedMotion.matches) {
+    announce("BREAK");
+    shatter();
+    return;
+  }
+  enemy.insertAdjacentHTML("beforeend", '<div class="crackFloor" aria-hidden="true"></div>');
+  const pane = combatFx(enemy, "fracture", 700);
+  const rays = innerWidth < 600 ? 8 : 13;
+  let paths = "";
+  for (let i = 0; i < rays; i++) {
+    const angle = i * 360 / rays + (i % 3) * 4;
+    paths += `<path transform="rotate(${angle})" d="M0 0 L12 2 19 -3 25 -2 ${39 + i % 5 * 4} 1 M19 -3 l6 -6 9 -2"/>`;
+    const chip = document.createElement("i");
+    pane.append(chip);
+    chip.style.rotate = angle + "deg";
+    chip.animate([{ transform: "translateX(3vmin)" },
+      { transform: "translateX(" + (20 + i % 4 * 7) + "vmin) rotate(230deg)" }],
+      { delay: 150, duration: 550, fill: "forwards", easing: "ease-out" });
+  }
+  pane.insertAdjacentHTML("afterbegin", `<svg viewBox="-50 -50 100 100">${paths}</svg>`);
+  setTimeout(() => {
+    if (!pane.isConnected) return;
+    shatter();
+    tone(160, 35, 0.32, 0.22);
+  }, 150);
+}
+
 function criticalBurst(target, amount) {
   const banner = document.createElement("div");
   banner.className = "criticalBurst";
@@ -7912,7 +8081,7 @@ async function hit(a, b, n, special = false, motion, critical = false) {
           a.playState === "running" && a.effect.getTiming().iterations === 1,
       );
     freeze.forEach((a) => a.pause());
-    await wait(critical ? 110 : special || n >= life ? 80 : 38);
+    await wait(impactFrame(critical, special, n >= life));
     freeze.forEach((a) => {
       if (a.playState === "paused") a.play();
     });
@@ -9184,7 +9353,7 @@ async function enemyTurn(guarding, counter = false) {
         hero.classList.add("catching");
         announce(perfect ? "真剣白刃取り　◆　黒翼返し" : "真剣白刃取り");
       }
-      spark(hero, "#ffe597", 69, 39);
+      parryFlash(chain, perfect);
       await wait(265);
       hero.classList.remove("catching");
       mp = Math.min(5, mp + 1);
@@ -9456,6 +9625,7 @@ function wolfIdle() {
 }
 const ravenGun = $("#gun").src;
 function showTitle() {
+  clearImpacts();
   busy = true;
 
   delete main.dataset.view;

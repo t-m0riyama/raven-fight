@@ -633,7 +633,6 @@ function applyPressure(base) {
     enemy.firstElementChild.replaceWith(sprites[19]);
     main.classList.add("molten");
     spark(enemy, "#ff5821");
-    shatter();
     tone(118, 25, 1, 0.36);
   }
   if (swarm) disperse();
@@ -650,6 +649,7 @@ function applyPressure(base) {
     burst.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }],
       950).onfinish = () => burst.remove();
   }
+  if (life) fracture();
   return true;
 }
 function steadyRaven(amount) {
@@ -1298,6 +1298,7 @@ function updateCombatPanel() {
         " / 100" +
         (resistance() ? "　耐性" + resistance() + "%" : "");
   main.classList.toggle("broken", stagger === 100);
+  if (stagger !== 100) enemy.querySelector(".crackFloor")?.remove();
   const previousPose = enemy.querySelector(".down");
   const down = stagger === 100 ? downPoses[downKey()].image : null;
   if (previousPose !== down) {
@@ -1534,9 +1535,7 @@ async function resolveStrike(pressure, boosted, counter, critical) {
       return finishingBlow();
     }
     draw("体勢崩壊！ " + breakLabel());
-    announce("BREAK");
     spark(enemy, "#7af7ff");
-    shatter();
     tone(950, 100, 0.6, 0.18, "triangle");
     await wait(760);
   }
@@ -1807,8 +1806,7 @@ async function shootBat(i) {
       await finishingBlow();
       return end(true);
     }
-    announce("本体命中　BREAK");
-    shatter();
+
     draw("強制ブレイク　◆　" + breakLabel());
   } else {
     swarm.ids = swarm.ids.filter((id) => id !== i);
@@ -2000,7 +1998,7 @@ async function fire(i) {
     message = interrupted
       ? "ブレイク！ 敵の手番を阻止"
       : "胴に命中　ブレイク " + stagger + " / 100";
-    if (interrupted) announce("BREAK");
+
   } else {
     disarmed = true;
     message = "腕に命中　次撃の威力 −40%";
@@ -2013,7 +2011,7 @@ async function fire(i) {
       "腕破壊　威力−25%",
     ][i];
     announce("部位破壊");
-    shatter();
+    if (!interrupted) shatter();
     tone(285, 38, 0.6, 0.26, "triangle");
     spark(enemy, "#ffc061");
   }
@@ -2253,6 +2251,7 @@ async function sprite(src) {
 let sprites;
 // The two routes share duel and boss encounters, but award different recovery.
 function start(stage) {
+  clearImpacts();
   encounter = stage === 0 ? "duel" : stage === 1 ? "boss" : stage;
   const round = Number(encounter === "boss");
   const openingRound = roundIndex() === 0 || stage === 0;
@@ -3252,6 +3251,91 @@ function bladeTrail(target, kind, color) {
     300,
   ).onfinish = () => arc.remove();
 }
+function clearImpacts() {
+  document.querySelectorAll(".combatFx, .crackFloor").forEach(node => node.remove());
+}
+
+function combatFx(parent, name, duration) {
+  const node = document.createElement("div");
+  node.className = "combatFx " + name;
+  node.setAttribute("aria-hidden", "true");
+  parent.append(node);
+  const anim = node.animate([{ opacity: 1, offset: 0.55 }, { opacity: 0 }], duration);
+  anim.onfinish = anim.oncancel = () => node.remove();
+  return node;
+}
+
+function impactFrame(critical, special, lethal) {
+  const kind = main.classList.contains("eclipse") ? "lunar"
+    : main.classList.contains("riposte") ? "returnCut"
+    : critical ? "crimson" : "";
+  if (kind) combatFx($("#world"), "inkFrame " + kind, kind === "crimson" ? 33 : 50);
+  else if (special) combatFx(enemy, "focusLines", 50);
+  return kind === "lunar" ? 150 : kind === "returnCut" ? 120
+    : critical ? 110 : special || lethal ? 80 : 38;
+}
+
+function parryFlash(chain, perfect) {
+  const color = perfect ? "#b4aaff" : chain === 1 ? "#ffe597"
+    : chain === 2 ? "#83edff" : "#cf93ff";
+  spark(hero, color, 69, 39);
+  if (chain < 2) return;
+  if (perfect && audio && !muted) {
+    // Leave the metallic attack audible, then duck the music before the counter.
+    for (const track of Object.values(tracks)) {
+      if (!track.target) continue;
+      const gain = track.gain.gain, now = audio.currentTime;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(0, now + 0.12);
+      gain.setValueAtTime(0, now + 0.265);
+      gain.linearRampToValueAtTime(track.target, now + 0.48);
+    }
+  } else if (!perfect) tone(680, 900 + chain * 170, 0.21, 0.09, "triangle");
+  if (reducedMotion.matches) return;
+  if (perfect) {
+    combatFx($("#world"), "counterShade", 265);
+    combatFx(hero, "focusLines", 265);
+  }
+  const wave = combatFx(hero, "parryWave", 245);
+  wave.style.color = color;
+  if (chain < 3 && !perfect) return;
+  const wolf = wolfPlayer();
+  for (let i = 0; i < (innerWidth < 600 ? 5 : 9); i++) {
+    const mote = combatFx(hero, wolf ? "arcBolt" : "plume", 400);
+    mote.style.rotate = i * 137 + "deg";
+    mote.animate([{ transform: "translateY(0)" }, { transform: "translateY(-22vmin)" }], 400);
+  }
+}
+
+function fracture() {
+  if (reducedMotion.matches) {
+    announce("BREAK");
+    shatter();
+    return;
+  }
+  enemy.insertAdjacentHTML("beforeend", '<div class="crackFloor" aria-hidden="true"></div>');
+  const pane = combatFx(enemy, "fracture", 700);
+  const rays = innerWidth < 600 ? 8 : 13;
+  let paths = "";
+  for (let i = 0; i < rays; i++) {
+    const angle = i * 360 / rays + (i % 3) * 4;
+    paths += `<path transform="rotate(${angle})" d="M0 0 L12 2 19 -3 25 -2 ${39 + i % 5 * 4} 1 M19 -3 l6 -6 9 -2"/>`;
+    const chip = document.createElement("i");
+    pane.append(chip);
+    chip.style.rotate = angle + "deg";
+    chip.animate([{ transform: "translateX(3vmin)" },
+      { transform: "translateX(" + (20 + i % 4 * 7) + "vmin) rotate(230deg)" }],
+      { delay: 150, duration: 550, fill: "forwards", easing: "ease-out" });
+  }
+  pane.insertAdjacentHTML("afterbegin", `<svg viewBox="-50 -50 100 100">${paths}</svg>`);
+  setTimeout(() => {
+    if (!pane.isConnected) return;
+    shatter();
+    tone(160, 35, 0.32, 0.22);
+  }, 150);
+}
+
 function criticalBurst(target, amount) {
   const banner = document.createElement("div");
   banner.className = "criticalBurst";
@@ -3333,7 +3417,7 @@ async function hit(a, b, n, special = false, motion, critical = false) {
           a.playState === "running" && a.effect.getTiming().iterations === 1,
       );
     freeze.forEach((a) => a.pause());
-    await wait(critical ? 110 : special || n >= life ? 80 : 38);
+    await wait(impactFrame(critical, special, n >= life));
     freeze.forEach((a) => {
       if (a.playState === "paused") a.play();
     });
@@ -4605,7 +4689,7 @@ async function enemyTurn(guarding, counter = false) {
         hero.classList.add("catching");
         announce(perfect ? "真剣白刃取り　◆　黒翼返し" : "真剣白刃取り");
       }
-      spark(hero, "#ffe597", 69, 39);
+      parryFlash(chain, perfect);
       await wait(265);
       hero.classList.remove("catching");
       mp = Math.min(5, mp + 1);
@@ -4877,6 +4961,7 @@ function wolfIdle() {
 }
 const ravenGun = $("#gun").src;
 function showTitle() {
+  clearImpacts();
   busy = true;
 
   delete main.dataset.view;

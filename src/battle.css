@@ -4320,3 +4320,88 @@ main #enemy > canvas.shockArcs {
 }
 #collection b, #choices b { flex-shrink: 0; }
 #collection em span, #choices em span { white-space: nowrap; }
+
+.combatFx {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: 4;
+}
+#world:has(> .inkFrame) #sky { filter: brightness(.09) grayscale(1); }
+#world:has(> .inkFrame) figure canvas { filter: brightness(0) invert(1) !important; }
+.inkFrame {
+  background: linear-gradient(-19deg, transparent 48%, currentColor 49.8%, white 50%, currentColor 50.3%, transparent 52%);
+  color: #ff163e;
+}
+.inkFrame.lunar { color: #a30023; }
+.inkFrame.returnCut { color: white; }
+.counterShade { background: radial-gradient(ellipse, transparent 15%, #080218ec 80%); }
+.focusLines {
+  inset: -65%;
+  background: repeating-conic-gradient(#fff9 0 .45deg, transparent .7deg 7deg, #fff6 7.2deg 7.4deg, transparent 8deg 13deg);
+  mask-image: radial-gradient(closest-side, transparent 14%, black 44%, transparent);
+}
+.parryWave, .plume, .arcBolt {
+  inset: 39% auto auto 69%;
+  translate: -50% -50%;
+}
+.parryWave {
+  width: 26vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid;
+  box-shadow: 0 0 14px, inset 0 0 12px;
+  animation: waveExpand 245ms ease-out forwards;
+}
+@keyframes waveExpand { from { scale: .1 } to { scale: 1.6 } }
+.plume, .arcBolt {
+  height: 7vmin;
+  width: 2vmin;
+  background: linear-gradient(90deg,#090522 43%,#987bad 48%,#160c2d 54%);
+  border-radius: 100% 0;
+}
+.arcBolt {
+  background: #bfffff;
+  clip-path: polygon(70% 0,35% 46%,100% 38%,0 100%,48% 54%,0 61%);
+}
+.fracture { inset: 50% auto auto 50%; translate: -50% -50%; width: 95vmin; aspect-ratio: 1; }
+.fracture svg {
+  width: 100%;
+  fill: none;
+  stroke: #d6ffff;
+  stroke-width: .35;
+  filter: drop-shadow(0 0 4px #00cbff);
+  animation: splitGlass 150ms ease-out;
+}
+@keyframes splitGlass { from { scale: .08 } 55% { scale: .4 } }
+.fracture i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4vmin;
+  height: 1.6vmin;
+  background: linear-gradient(140deg,white,#28c4ff55);
+  clip-path: polygon(0 50%,100% 0,65% 100%);
+}
+.fracture::after {
+  content: "BREAK";
+  position: absolute;
+  inset: 32% auto auto 50%;
+  translate: -50%;
+  font: italic 1000 8vmin sans-serif;
+  letter-spacing: .12em;
+  color: white;
+  text-shadow: 0 2px 5px #051532,0 0 15px cyan;
+  animation: breakPop 160ms 250ms backwards;
+}
+@keyframes breakPop { from { opacity: 0; scale: .45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .broken .crackFloor {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 91% -8% 0;
+    background: #86efff99;
+    clip-path: polygon(0 80%,24% 38%,35% 56%,54% 17%,49% 41%,70% 52%,100% 0,71% 62%,46% 46%,35% 72%,24% 46%);
+  }
+}
