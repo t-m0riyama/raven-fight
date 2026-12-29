@@ -787,7 +787,7 @@ main[data-view] :is(#ultimate, #pierce) {
   background: radial-gradient(circle at 70% 40%, #422746bb, #020414);
   clip-path: polygon(0 29%, 100% 10%, 100% 71%, 0 90%);
 }
-#cut :is(img, .cutinBolt) {
+#cut :is(img, .cutinBolt, .cutinTide) {
   height: auto;
   position: absolute;
   width: 70%;
@@ -833,7 +833,7 @@ main.eclipse #hero.striking[data-motion="thrust"] .thrust {
     margin-top: 5px;
     letter-spacing: 0;
   }
-  #cut :is(img, .cutinBolt) {
+  #cut :is(img, .cutinBolt, .cutinTide) {
     width: 118%;
     left: -30%;
     top: 24%;
@@ -4060,7 +4060,7 @@ main.sure #enemy {
 }
 .azure { --glow: #227adb; }
 .emerald { --glow: #139975; }
-#cut.duet :is(img, .cutinBolt) {
+#cut.duet :is(img, .cutinBolt, .cutinTide) {
   animation: none;
   width: 68%;
   height: 146%;
@@ -4070,7 +4070,7 @@ main.sure #enemy {
   top: 7%;
   --entry: -35%;
 }
-#cut.duet .portrait:nth-child(2) :is(img, .cutinBolt) {
+#cut.duet .portrait:nth-child(2) :is(img, .cutinBolt, .cutinTide) {
   left: 39%;
   top: 17%;
   scale: -1 1;
@@ -4098,7 +4098,7 @@ section > .partner {
   filter: drop-shadow(0 0 9px currentColor);
 }
 @media (prefers-reduced-motion: no-preference) {
-  #cut.duet :is(img, .cutinBolt) { animation: twinEntry 1.5s ease-out both; }
+  #cut.duet :is(img, .cutinBolt, .cutinTide) { animation: twinEntry 1.5s ease-out both; }
 }
 @keyframes twinEntry {
   from { translate: var(--entry) 0; }
@@ -4113,13 +4113,13 @@ section > .partner {
   #cut.duet .portrait:nth-child(2) {
     clip-path: polygon(0 61.3%, 100% 39.3%, 100% 100%, 0 100%);
   }
-  #cut.duet .portrait :is(img, .cutinBolt) {
+  #cut.duet .portrait :is(img, .cutinBolt, .cutinTide) {
     width: 112%;
     height: 80%;
     top: 12%;
     left: -8%;
   }
-  #cut.duet .portrait:nth-child(2) :is(img, .cutinBolt) {
+  #cut.duet .portrait:nth-child(2) :is(img, .cutinBolt, .cutinTide) {
     top: 53%;
     left: -4%;
   }
@@ -4192,30 +4192,30 @@ main #enemy > canvas.shockArcs {
 }
 
 /* Keep the raised blade inside the diagonal cut-in mask. */
-#cut:not(.duet) :is(img, .cutinBolt).awakenedArt {
+#cut:not(.duet) :is(img, .cutinBolt, .cutinTide).awakenedArt {
   top: 22%;
   width: 61%;
   left: 1%;
 }
-#cut.duet .portrait:first-child :is(img, .cutinBolt).awakenedArt {
+#cut.duet .portrait:first-child :is(img, .cutinBolt, .cutinTide).awakenedArt {
   top: 14%;
   width: 59%;
   left: -5%;
 }
 @media (max-aspect-ratio: 1/1) {
-  #cut:not(.duet) :is(img, .cutinBolt).awakenedArt {
+  #cut:not(.duet) :is(img, .cutinBolt, .cutinTide).awakenedArt {
     width: 103%;
     left: -7%;
     top: 24%;
   }
-  #cut.duet .portrait:first-child :is(img, .cutinBolt).awakenedArt {
+  #cut.duet .portrait:first-child :is(img, .cutinBolt, .cutinTide).awakenedArt {
     width: 95%;
     left: 0;
     top: 13%;
   }
 }
 @media (aspect-ratio > 1/1) {
-  .wolfPlayer #cut:not(.duet) :is(img, .cutinBolt).awakenedArt {
+  .wolfPlayer #cut:not(.duet) :is(img, .cutinBolt, .cutinTide).awakenedArt {
     width: 46%;
     left: -4%;
     top: 25%;
@@ -4320,3 +4320,97 @@ main #enemy > canvas.shockArcs {
 }
 #collection b, #choices b { flex-shrink: 0; }
 #collection em span, #choices em span { white-space: nowrap; }
+
+.combatFx {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: 4;
+}
+#world:has(> .inkFrame) #sky { filter: brightness(.09) grayscale(1); }
+#world:has(> .inkFrame) figure canvas { filter: brightness(0) invert(1) !important; }
+.inkFrame {
+  background: linear-gradient(-19deg, transparent 48%, currentColor 49.8%, white 50%, currentColor 50.3%, transparent 52%);
+  color: #ff163e;
+}
+.inkFrame.lunar { color: #a30023; }
+.inkFrame.returnCut { color: white; }
+.counterShade { background: radial-gradient(ellipse, transparent 15%, #080218ec 80%); }
+.focusLines {
+  inset: -65%;
+  background: repeating-conic-gradient(#fff9 0 .45deg, transparent .7deg 7deg, #fff6 7.2deg 7.4deg, transparent 8deg 13deg);
+  mask-image: radial-gradient(closest-side, transparent 14%, black 44%, transparent);
+}
+.parryWave, .plume, .arcBolt {
+  inset: 39% auto auto 69%;
+  translate: -50% -50%;
+}
+.parryWave {
+  width: 26vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid;
+  box-shadow: 0 0 14px, inset 0 0 12px;
+  animation: waveExpand 245ms ease-out forwards;
+}
+@keyframes waveExpand { from { scale: .1 } to { scale: 1.6 } }
+.plume, .arcBolt {
+  height: 7vmin;
+  width: 2vmin;
+  background: linear-gradient(90deg,#090522 43%,#987bad 48%,#160c2d 54%);
+  border-radius: 100% 0;
+}
+.arcBolt {
+  background: #bfffff;
+  clip-path: polygon(70% 0,35% 46%,100% 38%,0 100%,48% 54%,0 61%);
+}
+.fracture { inset: 50% auto auto 50%; translate: -50% -50%; width: 95vmin; aspect-ratio: 1; }
+.fracture svg {
+  width: 100%;
+  fill: none;
+  stroke: #d6ffff;
+  stroke-width: .35;
+  filter: drop-shadow(0 0 4px #00cbff);
+  animation: splitGlass 150ms ease-out;
+}
+@keyframes splitGlass { from { scale: .08 } 55% { scale: .4 } }
+.fracture i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4vmin;
+  height: 1.6vmin;
+  background: linear-gradient(140deg,white,#28c4ff55);
+  clip-path: polygon(0 50%,100% 0,65% 100%);
+}
+.fracture::after {
+  content: "BREAK";
+  position: absolute;
+  inset: 32% auto auto 50%;
+  translate: -50%;
+  font: italic 1000 8vmin sans-serif;
+  letter-spacing: .12em;
+  color: white;
+  text-shadow: 0 2px 5px #051532,0 0 15px cyan;
+  animation: breakPop 160ms 250ms backwards;
+}
+@keyframes breakPop { from { opacity: 0; scale: .45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .broken .crackFloor {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 91% -8% 0;
+    background: #86efff99;
+    clip-path: polygon(0 80%,24% 38%,35% 56%,54% 17%,49% 41%,70% 52%,100% 0,71% 62%,46% 46%,35% 72%,24% 46%);
+  }
+}
+
+main.wings:not(.wolfPlayer) #hero > canvas.bladeTide {
+  display: block;
+  opacity: 1;
+  inset: auto;
+  filter: none;
+  transition: none;
+  animation: none;
+}

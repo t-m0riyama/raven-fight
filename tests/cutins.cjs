@@ -29,6 +29,10 @@ const { pathToFileURL } = require("node:url");
               for (const a of cut.getAnimations({subtree:true})) a.finish();
               const art = cut.querySelector(".portraitArt");
               await art.decode();
+              const tide = cut.querySelector(".cutinTide");
+              if (!!tide !== (active && !wolf)) throw new Error("Unexpected wave state");
+              if (tide && (tide.offsetWidth !== art.offsetWidth || tide.offsetHeight !== art.offsetHeight))
+                throw new Error("Wave must match the katana portrait");
               const bolt = cut.querySelector(".cutinBolt");
               if (bolt && (bolt.offsetHeight !== art.offsetHeight || bolt.offsetWidth !== art.offsetWidth))
                 throw new Error("Lightning overlay must match the blade portrait");
@@ -38,6 +42,10 @@ const { pathToFileURL } = require("node:url");
                 !!cut.querySelector(".portrait:nth-child(2) .awakenedArt")];
             }, {active,twin,wolf});
             assert.deepEqual(result, [twin,true,Number(active && wolf),false]);
+            if (active && !wolf) await p.waitForFunction(() => {
+              const wave = document.querySelector(".cutinTide");
+              return wave?.getContext("2d").getImageData(430, 100, 100, 170).data.some(v => v);
+            }, null, {timeout: 3000});
             if (active && process.env.PREVIEW)
               await p.screenshot({path: `/tmp/cutin-${mobile}-${wolf}-${twin}.jpg`});
           }

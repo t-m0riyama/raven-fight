@@ -633,7 +633,6 @@ function applyPressure(base) {
     enemy.firstElementChild.replaceWith(sprites[19]);
     main.classList.add("molten");
     spark(enemy, "#ff5821");
-    shatter();
     tone(118, 25, 1, 0.36);
   }
   if (swarm) disperse();
@@ -650,6 +649,7 @@ function applyPressure(base) {
     burst.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }],
       950).onfinish = () => burst.remove();
   }
+  if (life) fracture();
   return true;
 }
 function steadyRaven(amount) {
@@ -1298,6 +1298,7 @@ function updateCombatPanel() {
         " / 100" +
         (resistance() ? "　耐性" + resistance() + "%" : "");
   main.classList.toggle("broken", stagger === 100);
+  if (stagger !== 100) enemy.querySelector(".crackFloor")?.remove();
   const previousPose = enemy.querySelector(".down");
   const down = stagger === 100 ? downPoses[downKey()].image : null;
   if (previousPose !== down) {
@@ -1534,9 +1535,7 @@ async function resolveStrike(pressure, boosted, counter, critical) {
       return finishingBlow();
     }
     draw("体勢崩壊！ " + breakLabel());
-    announce("BREAK");
     spark(enemy, "#7af7ff");
-    shatter();
     tone(950, 100, 0.6, 0.18, "triangle");
     await wait(760);
   }
@@ -1807,8 +1806,7 @@ async function shootBat(i) {
       await finishingBlow();
       return end(true);
     }
-    announce("本体命中　BREAK");
-    shatter();
+
     draw("強制ブレイク　◆　" + breakLabel());
   } else {
     swarm.ids = swarm.ids.filter((id) => id !== i);
@@ -2000,7 +1998,7 @@ async function fire(i) {
     message = interrupted
       ? "ブレイク！ 敵の手番を阻止"
       : "胴に命中　ブレイク " + stagger + " / 100";
-    if (interrupted) announce("BREAK");
+
   } else {
     disarmed = true;
     message = "腕に命中　次撃の威力 −40%";
@@ -2013,7 +2011,7 @@ async function fire(i) {
       "腕破壊　威力−25%",
     ][i];
     announce("部位破壊");
-    shatter();
+    if (!interrupted) shatter();
     tone(285, 38, 0.6, 0.26, "triangle");
     spark(enemy, "#ffc061");
   }
@@ -2253,6 +2251,7 @@ async function sprite(src) {
 let sprites;
 // The two routes share duel and boss encounters, but award different recovery.
 function start(stage) {
+  clearImpacts();
   encounter = stage === 0 ? "duel" : stage === 1 ? "boss" : stage;
   const round = Number(encounter === "boss");
   const openingRound = roundIndex() === 0 || stage === 0;
@@ -2518,6 +2517,7 @@ function enableMusic() {
   if (!audio) {
     audio = new AudioContext();
     audio.onstatechange = updateMusic;
+    loadImpact("tide", "@SFX_TIDE").catch(console.error);
     loadImpact("steel", "@SFX_STEEL").catch(console.error);
     loadImpact("punch", "@SFX_PUNCH").catch(console.error);
     loadImpact("kick", "@SFX_KICK").catch(console.error);
@@ -3007,9 +3007,121 @@ function silhouette(pose) {
   copy.className = "echo";
   return copy;
 }
+// Keep the spray deterministic without consuming combat rolls.
+function paintTide(c, t, quick) {
+  let seed = 231;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const unit = x => Math.max(0, Math.min(1, x));
+  const scale = unit((t + 62) / 260);
+  const fade = unit((658 - t) / 310) * scale;
+  const sheet = fade * unit((338 - t) / 122);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  c.translate(Math.max(0, t - 218) * .42, 350);
+  c.scale(scale, 1);
+  const curl = 160 * unit((t - 28) / 170);
+  const crest = a => -18 * a - curl * a ** 3 + 12 * Math.sin(a * 6);
+  if (sheet) {
+    const g = c.createLinearGradient(0, 70, 0, -160);
+    g.addColorStop(0, "#02092285");
+    g.addColorStop(.78, "#102a68");
+    g.addColorStop(1, "#2555ac");
+    c.globalAlpha = sheet * .48;
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(0, 0);
+    for (let j = 1; j <= 100; j++)
+      c.lineTo(j * 4.55, crest(j / 100) - rand() * j * .12);
+    c.bezierCurveTo(565, -228, 596, -140, 571, -94);
+    c.bezierCurveTo(519, -154, 488, -100, 449, 4);
+    c.quadraticCurveTo(360, 108, 0, 0);
+    c.fill();
+    for (let j = 0; j < 58; j++) {
+      const f = rand(), end = 435 + rand() * 121;
+      c.globalAlpha = sheet * .45 * (.12 + rand() * .48);
+      c.strokeStyle = j % 5 ? "#020922" : "#357aff";
+      c.lineWidth = rand() * 3 + .4;
+      c.beginPath();
+      c.moveTo(rand() * 141, rand() * 14 - 6);
+      c.bezierCurveTo(276, 10 + f * 132, 390, -195 * f, end, -160 * f + rand() * 36 - 25);
+      c.stroke();
+    }
+  }
+  seed = 117;
+  const spread = unit((t - 28) / 220);
+  const fall = Math.max(0, t - 248) ** 2 * .002;
+  const count = quick ? 280 : innerWidth < 600 ? 600 : 950;
+  for (let j = 0; j < count; j++) {
+    const a = Math.sqrt(rand()), dx = rand() * 190 - 38;
+    const dy = rand() ** 3 * 141, r = .5 + rand() ** 3 * 3.5;
+    const x = a * 455 + dx * spread;
+    const y = crest(a) - dy * spread + fall + rand() * 26 - 16;
+    const foam = j % 6 === 0 || (a > .52 && j % 2 === 1);
+    c.globalAlpha = fade * rand() * (foam ? .89 : .64);
+    c.fillStyle = foam ? "#f6faff" : "#496ca5";
+    c.beginPath();
+    c.ellipse(x, y, r * 1.6, r * .64, -.65, 0, Math.PI * 2);
+    c.fill();
+  }
+}
+
+let tideVoice;
+function bladeTide(kind, contact, quick = false) {
+  const high = ["cleave", "rise", "dive"].includes(kind);
+  if (!high && !["sweepCut", "thrust"].includes(kind)) return;
+  if (audio && !muted && impacts.tide && !(quick && tideVoice)) {
+    const source = audio.createBufferSource(), gain = audio.createGain();
+    source.buffer = impacts.tide;
+    gain.gain.value = quick ? .55 : 1;
+    source.connect(gain).connect(effectBus());
+    source.start(audio.currentTime + (contact + (quick ? 40 : 78)) / 1000);
+    tideVoice = source;
+    source.onended = () => { if (tideVoice === source) tideVoice = null; };
+  }
+  if (reducedMotion.matches) return;
+  const pose = hero.querySelector("img." + kind);
+  const canvas = document.createElement("canvas");
+  canvas.className = "combatFx bladeTide";
+  canvas.width = 860;
+  canvas.height = 720;
+  canvas.setAttribute("aria-hidden", "true");
+  hero.querySelector(".bladeTide")?.remove();
+  hero.append(canvas);
+  const c = canvas.getContext("2d");
+  const start = performance.now() + contact;
+  let placed = false;
+  function frame(now) {
+    if (!canvas.isConnected) return;
+    const t = (now - start) * (quick ? 3 : 1);
+    if (t >= 658 || reducedMotion.matches) return canvas.remove();
+    if (t > -62) {
+      // The pose uses object-fit: contain and is aligned at bottom center.
+      if (!placed) {
+        const w = pose.offsetWidth, h = pose.offsetHeight;
+        const ratio = Math.min(w / pose.naturalWidth, h / pose.naturalHeight);
+        if (!ratio || !Number.isFinite(ratio)) return canvas.remove();
+        const x = pose.offsetLeft + w / 2 + ((high ? 310 : 470) - pose.naturalWidth / 2) * ratio;
+        const y = pose.offsetTop + h + ((high ? 96 : 218) - pose.naturalHeight) * ratio;
+        const size = ratio / 1.1;
+        canvas.style.left = x + "px";
+        canvas.style.top = y - 350 * size + "px";
+        canvas.style.width = canvas.width * size + "px";
+        canvas.style.height = canvas.height * size + "px";
+        canvas.style.transformOrigin = "0 " + 350 * size + "px";
+        canvas.style.rotate = high ? (kind === "rise" ? "-23deg" : "-6deg") : "0deg";
+        placed = true;
+      }
+      paintTide(c, t, quick);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 // Short cuts fit between taps without delaying or releasing the next pose.
 let quickBlend;
 function quickDraw(kind) {
+  bladeTide(kind, 44, true);
   if (reducedMotion.matches) return;
   quickBlend?.cancel();
   hero.dataset.motion = kind;
@@ -3020,6 +3132,7 @@ function quickDraw(kind) {
 function attackPose(kind, special) {
   quickBlend?.cancel();
   const move = swings[kind];
+  if (katana()) bladeTide(kind, move.delay);
   const duration = move.delay + (special ? 675 : 455);
   const impact = move.delay / duration;
   hero.dataset.motion = kind;
@@ -3252,6 +3365,93 @@ function bladeTrail(target, kind, color) {
     300,
   ).onfinish = () => arc.remove();
 }
+function clearImpacts() {
+  tideVoice?.stop();
+  tideVoice = null;
+  document.querySelectorAll(".combatFx, .crackFloor").forEach(node => node.remove());
+}
+
+function combatFx(parent, name, duration) {
+  const node = document.createElement("div");
+  node.className = "combatFx " + name;
+  node.setAttribute("aria-hidden", "true");
+  parent.append(node);
+  const anim = node.animate([{ opacity: 1, offset: 0.55 }, { opacity: 0 }], duration);
+  anim.onfinish = anim.oncancel = () => node.remove();
+  return node;
+}
+
+function impactFrame(critical, special, lethal) {
+  const kind = main.classList.contains("eclipse") ? "lunar"
+    : main.classList.contains("riposte") ? "returnCut"
+    : critical ? "crimson" : "";
+  if (kind) combatFx($("#world"), "inkFrame " + kind, kind === "crimson" ? 33 : 50);
+  else if (special) combatFx(enemy, "focusLines", 50);
+  return kind === "lunar" ? 150 : kind === "returnCut" ? 120
+    : critical ? 110 : special || lethal ? 80 : 38;
+}
+
+function parryFlash(chain, perfect) {
+  const color = perfect ? "#b4aaff" : chain === 1 ? "#ffe597"
+    : chain === 2 ? "#83edff" : "#cf93ff";
+  spark(hero, color, 69, 39);
+  if (chain < 2) return;
+  if (perfect && audio && !muted) {
+    // Leave the metallic attack audible, then duck the music before the counter.
+    for (const track of Object.values(tracks)) {
+      if (!track.target) continue;
+      const gain = track.gain.gain, now = audio.currentTime;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(0, now + 0.12);
+      gain.setValueAtTime(0, now + 0.265);
+      gain.linearRampToValueAtTime(track.target, now + 0.48);
+    }
+  } else if (!perfect) tone(680, 900 + chain * 170, 0.21, 0.09, "triangle");
+  if (reducedMotion.matches) return;
+  if (perfect) {
+    combatFx($("#world"), "counterShade", 265);
+    combatFx(hero, "focusLines", 265);
+  }
+  const wave = combatFx(hero, "parryWave", 245);
+  wave.style.color = color;
+  if (chain < 3 && !perfect) return;
+  const wolf = wolfPlayer();
+  for (let i = 0; i < (innerWidth < 600 ? 5 : 9); i++) {
+    const mote = combatFx(hero, wolf ? "arcBolt" : "plume", 400);
+    mote.style.rotate = i * 137 + "deg";
+    mote.animate([{ transform: "translateY(0)" }, { transform: "translateY(-22vmin)" }], 400);
+  }
+}
+
+function fracture() {
+  if (reducedMotion.matches) {
+    announce("BREAK");
+    shatter();
+    return;
+  }
+  enemy.insertAdjacentHTML("beforeend", '<div class="crackFloor" aria-hidden="true"></div>');
+  const pane = combatFx(enemy, "fracture", 700);
+  const rays = innerWidth < 600 ? 8 : 13;
+  let paths = "";
+  for (let i = 0; i < rays; i++) {
+    const angle = i * 360 / rays + (i % 3) * 4;
+    paths += `<path transform="rotate(${angle})" d="M0 0 L12 2 19 -3 25 -2 ${39 + i % 5 * 4} 1 M19 -3 l6 -6 9 -2"/>`;
+    const chip = document.createElement("i");
+    pane.append(chip);
+    chip.style.rotate = angle + "deg";
+    chip.animate([{ transform: "translateX(3vmin)" },
+      { transform: "translateX(" + (20 + i % 4 * 7) + "vmin) rotate(230deg)" }],
+      { delay: 150, duration: 550, fill: "forwards", easing: "ease-out" });
+  }
+  pane.insertAdjacentHTML("afterbegin", `<svg viewBox="-50 -50 100 100">${paths}</svg>`);
+  setTimeout(() => {
+    if (!pane.isConnected) return;
+    shatter();
+    tone(160, 35, 0.32, 0.22);
+  }, 150);
+}
+
 function criticalBurst(target, amount) {
   const banner = document.createElement("div");
   banner.className = "criticalBurst";
@@ -3333,7 +3533,7 @@ async function hit(a, b, n, special = false, motion, critical = false) {
           a.playState === "running" && a.effect.getTiming().iterations === 1,
       );
     freeze.forEach((a) => a.pause());
-    await wait(critical ? 110 : special || n >= life ? 80 : 38);
+    await wait(impactFrame(critical, special, n >= life));
     freeze.forEach((a) => {
       if (a.playState === "paused") a.play();
     });
@@ -3886,12 +4086,47 @@ function ultimateDamage(successes, critical, twin) {
   return { first, follow, total: first + follow };
 }
 
+// Match the 620 x 669 portrait so the wave follows its slide and twin zoom.
+function cutinTide() {
+  const canvas = document.createElement("canvas");
+  canvas.className = "cutinTide awakenedArt";
+  canvas.width = 620;
+  canvas.height = 669;
+  canvas.setAttribute("aria-hidden", "true");
+  const c = canvas.getContext("2d");
+  const wave = document.createElement("canvas");
+  wave.width = 860;
+  wave.height = 720;
+  const ink = wave.getContext("2d");
+  const start = performance.now();
+  function frame(now) {
+    if (!canvas.isConnected || reducedMotion.matches) return canvas.remove();
+    const elapsed = now - start;
+    // Hold the crest through the portrait reveal before the spray disperses.
+    const t = elapsed < 450 ? elapsed * .65 - 62 : 230 + (elapsed - 450) * .36;
+    if (t >= 658) return canvas.remove();
+    if (t > -62) {
+      paintTide(ink, t, false);
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      c.save();
+      c.translate(315, 98);
+      // Curl below the raised blade, into the visible part of the cut-in.
+      c.transform(.52, -.155, 0, -.92, 0, 0);
+      c.drawImage(wave, 0, -350);
+      c.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return canvas;
+}
+
 function cutinArt(wolf) {
   const awakenedPlayer = wings > 0 && wolf === wolfPlayer();
   const art = copyPose(wolf ? 17 : awakenedPlayer ? 23 : 3, "portraitArt");
   if (!awakenedPlayer) return [art];
   art.classList.add("awakenedArt");
-  if (!wolf) return [art];
+  if (!wolf) return reducedMotion.matches ? [art] : [art, cutinTide()];
   // Use the same blade coordinates and framing as the battle pose.
   return [art, lightning("dodge", sprites[17], true)];
 }
@@ -3983,7 +4218,7 @@ async function eclipse() {
     twin ? 1500 : 1100,
   ).finished;
   cut.hidden = true;
-  cut.querySelectorAll(".portrait, .cutinBolt").forEach(panel => panel.remove());
+  cut.querySelectorAll(".portrait, .cutinBolt, .cutinTide").forEach(panel => panel.remove());
   cut.classList.remove("duet");
   if (wolfPlayer()) {
     spark(hero, "#90ffdf");
@@ -4605,7 +4840,7 @@ async function enemyTurn(guarding, counter = false) {
         hero.classList.add("catching");
         announce(perfect ? "真剣白刃取り　◆　黒翼返し" : "真剣白刃取り");
       }
-      spark(hero, "#ffe597", 69, 39);
+      parryFlash(chain, perfect);
       await wait(265);
       hero.classList.remove("catching");
       mp = Math.min(5, mp + 1);
@@ -4877,6 +5112,7 @@ function wolfIdle() {
 }
 const ravenGun = $("#gun").src;
 function showTitle() {
+  clearImpacts();
   busy = true;
 
   delete main.dataset.view;
