@@ -93,7 +93,7 @@ def build() -> None:
     html = html.replace("@BOSS_TRACK", data_url(ASSETS / "audio/boss.mp3", "audio/mpeg"))
     for track in ("gald", "vesper"):
         html = html.replace("@" + track.upper() + "_TRACK", data_url(ASSETS / "audio" / (track + ".mp3"), "audio/mpeg"))
-    for effect in ("steel", "punch", "kick", "tide"):
+    for effect in ("steel", "punch", "kick", "tide", "thunder"):
         html = html.replace("@SFX_" + effect.upper(), data_url(ASSETS / "audio" / (effect + ".wav"), "audio/wav"))
     for token, path in images.items():
         if html.count("@" + token) != 1:

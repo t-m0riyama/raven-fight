@@ -4414,3 +4414,9 @@ main.wings:not(.wolfPlayer) #hero > canvas.bladeTide {
   transition: none;
   animation: none;
 }
+
+#world > canvas.wolfStrike {
+  animation: none;
+  filter: none;
+  mix-blend-mode: screen;
+}
