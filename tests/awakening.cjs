@@ -58,6 +58,24 @@ const { pathToFileURL } = require("node:url");
     assert.equal(await breathing(), "breathe");
     await p.waitForTimeout(850);
     if (process.env.PREVIEW) await p.screenshot({path:"/tmp/bolt.jpg"});
+    await p.waitForFunction(() => impacts.thunder);
+    assert.deepEqual(await p.evaluate(() => {
+      const bolt = hero.querySelector(".bolt.guard");
+      const ink = bolt.getContext("2d");
+      const sleeve = ink.getImageData(294, Math.round(bolt.height * .425) - 93, 48, 55);
+      const blue = sleeve.data.some((v, i, pixels) => i % 4 === 2 && v > pixels[i - 2] && pixels[i + 1] > 10);
+      discharge("final", .5);
+      const voice = [...thunderVoices][0];
+      const result = [blue, !!document.querySelector(".wolfStrike"), voice?.buffer === impacts.thunder];
+      clearImpacts();
+      return [...result, thunderVoices.size, !!document.querySelector(".wolfStrike")];
+    }), [true, true, true, 0, false]);
+    await p.emulateMedia({reducedMotion: "reduce"});
+    assert.equal(await p.evaluate(() => {
+      discharge("hit", .3);
+      return !!document.querySelector(".wolfStrike");
+    }), false);
+    await p.emulateMedia({reducedMotion: "no-preference"});
     assert.deepEqual(await p.evaluate(async () => {
       const sounds = [];
       const play = discharge, impact = impactSound;

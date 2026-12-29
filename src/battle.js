@@ -995,7 +995,12 @@ function rollThunder(roll = Math.random()) {
 async function thunderStrike() {
   announce("雷撃追撃");
   await wait(460);
-  await strike(Math.ceil(skillDamage(1) / 2), 0, false, true, "thrust");
+  main.classList.add("thunderFollow");
+  try {
+    await strike(Math.ceil(skillDamage(1) / 2), 0, false, true, "thrust");
+  } finally {
+    main.classList.remove("thunderFollow");
+  }
 }
 
 function gainWing() {
@@ -1186,37 +1191,249 @@ function arcStroke(ctx, x, length, height) {
   ctx.stroke(path);
 }
 
+// Keep visual randomness independent of combat rolls.
+let boltSeed = 231;
+function boltRandom() {
+  boltSeed = (Math.imul(boltSeed, 1664525) + 1013904223) >>> 0;
+  return boltSeed / 4294967296;
+}
+function blueArc(c, x, y, X, Y, power, spread, depth = 1, from = 1, to = 0) {
+  const path = new Path2D(),
+    forks = [];
+  path.moveTo(x, y);
+  const dx = X - x,
+    dy = Y - y,
+    len = Math.hypot(dx, dy) || 1,
+    n = Math.max(5, Math.floor(len / 15));
+  for (let i = 1; i < n; i++) {
+    let t = i / n,
+      j = (boltRandom() - 0.5) * spread * Math.sin(Math.PI * t);
+    let a = x + dx * t - (j * dy) / len,
+      b = y + dy * t + (j * dx) / len;
+    path.lineTo(a, b);
+    if (depth && boltRandom() < 0.23)
+      forks.push([
+        a,
+        b,
+        a + dx * 0.16 + (boltRandom() - 0.5) * 65,
+        b + dy * 0.16 + (boltRandom() - 0.5) * 105,
+        from + (to - from) * t * t,
+      ]);
+  }
+  path.lineTo(X, Y);
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  const width = power;
+  // Fade the core and halo together. Branches inherit the brightness at their root.
+  const ink = (color) => {
+    const gradient = c.createLinearGradient(x, y, X, Y);
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const opacity = from + (to - from) * (depth ? t * t : t);
+      gradient.addColorStop(
+        t,
+        color +
+          Math.round(255 * opacity)
+            .toString(16)
+            .padStart(2, "0"),
+      );
+    }
+    return gradient;
+  };
+  const halo = ink("#155bff"),
+    core = ink("#91cbff");
+  for (const [color, size, alpha] of [
+    [halo, 10, 0.09],
+    [halo, 4, 0.4],
+    [halo, 2, 0.95],
+    [core, 0.58, 1],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = width * size;
+    c.globalAlpha = alpha;
+    c.stroke(path);
+  }
+  c.globalAlpha = 1;
+  for (const [a, b, u, d, opacity] of forks)
+    blueArc(c, a, b, u, d, power * 0.43, 20, 0, opacity);
+}
+// Wrist, elbow and upper arm relative to the sword grip in each pose.
+function armCharge(c, pose, x, y, power) {
+  const points = {
+    guard: [
+      [0, 0],
+      [46, -21],
+      [83, -71],
+      [65, -119],
+    ],
+    thrust: [
+      [0, 0],
+      [-46, -5],
+      [-91, 1],
+      [-157, 0],
+    ],
+    slash: [
+      [0, 0],
+      [-37, -26],
+      [-70, -54],
+      [-120, -93],
+    ],
+    dodge: [
+      [0, 0],
+      [-65, 44],
+      [-155, 76],
+      [-154, 9],
+    ],
+  }[pose];
+  // Staggered patches across the sleeve, without parallel rails along the arm.
+  const radii = pose === "thrust" ? [7, 13, 17, 18] : [7, 15, 21, 22];
+
+  let previous;
+  for (let j = 0; j < 3; j++) {
+    const [a, b] = points[j],
+      [u, d] = points[j + 1],
+      len = Math.hypot(u - a, d - b);
+    const nx = -(d - b) / len,
+      ny = (u - a) / len;
+    const rows = Math.ceil(len / 13);
+    for (let r = j ? 1 : 0; r <= rows; r++) {
+      const t = r / rows,
+        radius = radii[j] + (radii[j + 1] - radii[j]) * t;
+      const progress = (j + t) / 3,
+        light = 1 - progress ** 1.7;
+      const row = [];
+      for (let n = 0; n < 4; n++) {
+        const side = (((n + boltRandom() * 0.75) / 3.75) * 2 - 1) * radius;
+        const along = t + ((boltRandom() - 0.5) * 0.8) / rows;
+        const pt = [
+          x + a + (u - a) * along + nx * side,
+          y + b + (d - b) * along + ny * side,
+        ];
+        row.push(pt);
+      }
+      const link = (p, q) => {
+        const width =
+          power * (0.18 + 0.25 * light) * (0.6 + boltRandom() * 0.75);
+        blueArc(
+          c,
+          ...p,
+          ...q,
+          width,
+          8 + boltRandom() * 7,
+          0,
+          0.87 * light,
+          0.18 * light,
+        );
+      };
+      for (let n = 0; n < 3; n++) {
+        if (boltRandom() < 0.74) link(row[n], row[n + 1]);
+        if (previous) {
+          if (boltRandom() < 0.69) link(previous[n + 1], row[n]);
+          if (boltRandom() < 0.69) link(previous[n], row[n + 1]);
+        }
+      }
+      previous = row;
+    }
+  }
+}
+
 function lightning(kind, sprite, portrait = false) {
   const bolt = document.createElement("canvas");
   bolt.className = portrait ? "awakenedArt cutinBolt" : "pose bolt " + kind;
   bolt.style.aspectRatio = sprite.naturalWidth + " / " + sprite.naturalHeight;
-  const w = bolt.width = 480;
-  const h = bolt.height = Math.round(w * sprite.naturalHeight / sprite.naturalWidth);
-  const [x, y, u, v] = bladeAxes[kind];
-  const ctx = bolt.getContext("2d");
-  const length = Math.hypot((u-x)*w, (v-y)*h);
-  const idle = kind === "guard" || (kind === "dodge" && !portrait);
+  const pose = kind === "sweepCut" || kind === "cleave" ? "slash" : kind;
+  const w = (bolt.width = { guard: 490, thrust: 690, slash: 620, dodge: 750 }[
+    pose
+  ]);
+  const h = (bolt.height = Math.round(
+    (w * sprite.naturalHeight) / sprite.naturalWidth,
+  ));
+  const [x, y, u, v] = bladeAxes[kind],
+    ctx = bolt.getContext("2d");
+  ctx.globalCompositeOperation = "lighter";
   function redraw() {
     ctx.clearRect(0, 0, w, h);
-    ctx.save();
-    ctx.translate(x * w, y * h);
-    ctx.rotate(Math.atan2((v-y)*h, (u-x)*w));
-    const span = length * (.3 + Math.random() * .34);
-    const side = Math.random() < .5 ? -1 : 1;
-    arcStroke(ctx, Math.random() * (length - span), span, side * (idle ? 13 : 14));
-    if (!idle || Math.random() < .45)
-      arcStroke(ctx, Math.random() * length * .65, length * .32, -side * 8);
-    ctx.restore();
+    for (let i = 0; i < 4; i++) {
+      const start = i ? boltRandom() * 0.6 : 0,
+        end = i ? Math.min(1, start + boltRandom() * 0.45 + 0.23) : 1;
+      blueArc(
+        ctx,
+        (x + (u - x) * start) * w,
+        (y + (v - y) * start) * h,
+        (x + (u - x) * end) * w,
+        (y + (v - y) * end) * h,
+        i ? 1.27 : 2.3,
+        42,
+      );
+    }
+    armCharge(ctx, pose, x * w, y * h, 2.3);
   }
   function refresh() {
-    if (!bolt.isConnected || (bolt.closest("#cut") && $("#cut").hidden)) return;
-    if (portrait || kind === "guard" || (hero.classList.contains("striking") && hero.dataset.motion === kind) ||
-        (kind === "dodge" && hero.classList.contains("evading"))) redraw();
-    if (!reducedMotion.matches) setTimeout(refresh, 58 + Math.random() * 68);
+    if (!bolt.isConnected || bolt.closest("#cut[hidden]")) return;
+    const active = hero.classList.contains("striking")
+      ? hero.dataset.motion
+      : hero.classList.contains("evading")
+        ? "dodge"
+        : "guard";
+    if (!document.hidden && (portrait || kind === active)) redraw();
+    if (!reducedMotion.matches) setTimeout(refresh, 75);
   }
   redraw();
-  if (!reducedMotion.matches) setTimeout(refresh, 90);
+  if (!reducedMotion.matches) setTimeout(refresh, 75);
   return bolt;
+}
+
+// Draw across the world so the tip can reach the target beyond the sprite bounds.
+function lightningContact(final) {
+  const world = $("#world"),
+    box = world.getBoundingClientRect(),
+    target = enemy.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const canvas = document.createElement("canvas");
+  canvas.className = "combatFx wolfStrike";
+  const w = (canvas.width = Math.min(1280, world.clientWidth)),
+    h = (canvas.height = Math.round((w * box.height) / box.width));
+  const c = canvas.getContext("2d"),
+    scale = w / box.width;
+  const x = (target.left + target.width * 0.5 - box.left) * scale,
+    y = (target.top + target.height * 0.45 - box.top) * scale;
+  c.globalCompositeOperation = "lighter";
+  const kind = hero.dataset.motion;
+  const bolt = hero.querySelector(".bolt." + kind);
+  if (bolt && bolt.offsetWidth && hero.classList.contains("striking")) {
+    const rect = bolt.getBoundingClientRect();
+    const fit = Math.min(rect.width / bolt.width, rect.height / bolt.height);
+    const [, , u, v] = bladeAxes[kind];
+    const tipX = rect.left + rect.width / 2 + (u - 0.5) * bolt.width * fit;
+    const tipY = rect.bottom + (v - 1) * bolt.height * fit;
+    blueArc(
+      c,
+      (tipX - box.left) * scale,
+      (tipY - box.top) * scale,
+      x,
+      y,
+      3,
+      58,
+    );
+  }
+  if (final || main.classList.contains("thunderFollow")) {
+    for (let i = 0; i < (final ? 3 : 1); i++)
+      blueArc(c, x + boltRandom() * 150 - 75, 0, x, y, 4, 100);
+  }
+  for (let i = 0; i < 8; i++)
+    blueArc(
+      c,
+      x,
+      y,
+      x + (boltRandom() - 0.5) * target.width * scale * 0.64,
+      y + (boltRandom() - 0.5) * target.height * scale * 0.86,
+      1.5,
+      42,
+    );
+  world.append(canvas);
+  canvas.animate(
+    [{ opacity: 1 }, { opacity: 0.78 }, { opacity: 0 }],
+    final ? 350 : 230,
+  ).onfinish = () => canvas.remove();
 }
 
 function shockEnemy(heavy) {
@@ -2517,6 +2734,7 @@ function enableMusic() {
   if (!audio) {
     audio = new AudioContext();
     audio.onstatechange = updateMusic;
+    loadImpact("thunder", "@SFX_THUNDER").catch(console.error);
     loadImpact("tide", "@SFX_TIDE").catch(console.error);
     loadImpact("steel", "@SFX_STEEL").catch(console.error);
     loadImpact("punch", "@SFX_PUNCH").catch(console.error);
@@ -2550,9 +2768,29 @@ function effectBus() {
   }
   return effects;
 }
-// Keep the flash on contact, but confine the electrical sound to the second half.
+const thunderVoices = new Set();
+function playThunder(kind) {
+  const voice = audio.createBufferSource(), gain = audio.createGain();
+  const now = audio.currentTime;
+  voice.buffer = impacts.thunder;
+  gain.gain.setValueAtTime(kind === "short" ? .5 : 1.12, now);
+  voice.connect(gain).connect(effectBus());
+  if (kind === "short") {
+    gain.gain.exponentialRampToValueAtTime(.001, now + .23);
+  }
+  thunderVoices.add(voice);
+  voice.onended = () => thunderVoices.delete(voice);
+  voice.start(now);
+  if (kind === "short") voice.stop(now + .24);
+}
+
+// Keep the original discharge for support attacks and as a decoding fallback.
 function discharge(kind, impactDuration, showShock = true) {
-  if (showShock) shockEnemy(kind === "heavy" || kind === "final");
+  if (showShock && !reducedMotion.matches) {
+    if (chargedWolf()) lightningContact(kind === "final");
+    else shockEnemy(kind === "heavy" || kind === "final");
+  }
+  if (chargedWolf() && audio && !muted && impacts.thunder) return playThunder(kind);
   if (!audio || muted) return;
   const midpoint = impactDuration / 2;
   const duration = Math.min(midpoint, { short: .09, hit: .18, heavy: .23, final: .32 }[kind]);
@@ -3366,6 +3604,8 @@ function bladeTrail(target, kind, color) {
   ).onfinish = () => arc.remove();
 }
 function clearImpacts() {
+  for (const voice of thunderVoices) voice.stop();
+  thunderVoices.clear();
   tideVoice?.stop();
   tideVoice = null;
   document.querySelectorAll(".combatFx, .crackFloor").forEach(node => node.remove());
