@@ -6047,7 +6047,7 @@ function lightning(kind, sprite, portrait = false) {
     armCharge(ctx, pose, x * w, y * h, 2.3);
   }
   function refresh() {
-    if (!bolt.isConnected || (portrait && $("#cut").hidden)) return;
+    if (!bolt.isConnected || bolt.closest("#cut[hidden]")) return;
     const active = hero.classList.contains("striking")
       ? hero.dataset.motion
       : hero.classList.contains("evading")

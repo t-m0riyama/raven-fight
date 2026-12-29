@@ -39,6 +39,15 @@ const { pathToFileURL } = require("node:url");
         window.turnDone = act(1);
       }, wolf);
       await p.waitForSelector(wolf ? ".ravenAid" : ".wolfAid");
+      if (!wolf) {
+        const animated = await p.evaluate(async () => {
+          const bolt = $(".wolfAid .aidDash canvas");
+          const before = bolt.toDataURL();
+          await new Promise(resolve => setTimeout(resolve, 200));
+          return $("#cut").hidden && bolt.isConnected && before !== bolt.toDataURL();
+        });
+        assert.ok(animated, "Wolf support lightning should animate while the ultimate cut-in is hidden");
+      }
       if (process.env.PREVIEW) {
         await p.waitForTimeout(165);
         await p.screenshot({path: "/tmp/eyes-"+wolf+".jpg"});
