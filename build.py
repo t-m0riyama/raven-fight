@@ -88,6 +88,7 @@ def image_sources() -> dict[str, Path]:
 def build() -> None:
     images, manifest = image_sources(), load_manifest()
     html = (SRC / "template.html").read_text(encoding="utf-8")
+    html = html.replace("@PRACTICE", (SRC / "practice.js").read_text(encoding="utf-8"))
     html = html.replace("@SCRIPT", (SRC / "battle.js").read_text(encoding="utf-8"))
     html = html.replace("@STYLES", (SRC / "battle.css").read_text(encoding="utf-8"))
     html = html.replace("@THEME", data_url(ASSETS / "audio/title.mp3", "audio/mpeg"))

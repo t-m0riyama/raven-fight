@@ -10,7 +10,10 @@
   </head>
   <body>
     <main class="opening">
-      <button id="trophies" disabled>♜ トロフィー</button><div id="modes"><button id="route"></button><button id="difficulty"></button></div><div id="titleScreen">
+      <div id="titleLinks">
+        <button id="trophies" disabled>♜ トロフィー</button>
+        <button id="dojoButton" disabled>修練場</button>
+      </div><div id="modes"><button id="route"></button><button id="difficulty"></button></div><div id="titleScreen">
         <div class="sigil" aria-hidden="true">✦</div>
         <div role="heading" aria-level="1" class="wordmark">RAVEN <span>FIGHT</span></div>
         <div class="subtitle">月蝕の橋</div>
@@ -95,6 +98,7 @@
       <div id="options">
         <button id="sound" aria-pressed="true">音 ON</button>
         <button id="guideButton" aria-haspopup="dialog">戦闘指南</button>
+        <button id="leaveDojo" hidden>中断</button>
         <button id="settingsButton" aria-haspopup="dialog">設定</button>
       </div>
       <div id="cut" hidden>
@@ -271,7 +275,12 @@
       <button id="cancel">変更せず戻る</button>
     </dialog>
     <div hidden id="storageWarning">保存できないため、強化はこのページを開いている間のみ有効です。</div>
+    <dialog id="dojo" aria-labelledby="dojoTitle">
+      <h2 id="dojoTitle"></h2>
+      <div id="dojoBody"></div>
+    </dialog>
     <script>
+      @PRACTICE
       @SCRIPT
     </script>
   </body>
