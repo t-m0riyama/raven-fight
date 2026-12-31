@@ -3272,18 +3272,22 @@ main.draining #intent {
 #pierce:disabled {
   opacity: 0.55;
 }
-#trophies {
+#titleLinks {
+  display: flex;
+  gap: 6px;
   position: absolute;
   z-index: 5;
   left: 2%;
   top: 3%;
+}
+#titleLinks button {
   padding: 8px 12px;
   font-size: clamp(12px, 1.5vw, 16px);
   background: #0a141dda;
   color: var(--gold);
   border: 1px solid #b49964;
 }
-main:not(.opening) #trophies {
+main:not(.opening) #titleLinks {
   display: none;
 }
 #hall {
@@ -4561,4 +4565,27 @@ main.eclipse:is([data-quality="standard"], [data-quality="low"]) figure svg.trai
     right: 55%;
     top: 10%;
   }
+}
+
+#dojo {
+  width: min(94vw, 480px);
+  max-height: 92dvh;
+  padding: 18px;
+  background: linear-gradient(155deg, #182a38, #080e16 74%);
+}
+#dojoTitle { margin: 0 0 10px; font-size: 22px; letter-spacing: 2px; }
+#dojo h3, #trophyList h3 { color: var(--gold); margin: 16px 0 5px; }
+#dojo p { font: 15px/1.65 system-ui; letter-spacing: 0; margin: 9px 0; color: #eee7d5; }
+#dojo button { margin-top: 6px; font-size: 16px; min-height: 44px; padding: 9px; }
+#dojo .primary { background: #593d22; border-color: var(--gold); }
+#dojo .passed { color: #99e8d1; }
+#dojo .lesson { display: flex; justify-content: space-between; align-items: center; }
+#dojo .lesson small { float: none; font-size: 12px; margin: 0; color: inherit; }
+#dojo .earned { color: #ffda86; }
+main.practicing :is(#wing, #rush, #chainHint), main[data-view] #leaveDojo { display: none; }
+main.practicing #log { letter-spacing: 0; }
+main.practicing #wearing { color: var(--gold); }
+@media (orientation: portrait) {
+  main.practicing #options { gap: 3px; }
+  main.practicing #options button { padding: 5px; }
 }

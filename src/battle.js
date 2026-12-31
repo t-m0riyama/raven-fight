@@ -154,7 +154,7 @@ function setMode(next) {
   deep = next === 2;
 }
 const rankOf = (i) => progress[modes[i][1]];
-const currentRank = () => rankOf(mode());
+const currentRank = () => practice ? 1 : rankOf(mode());
 // The enemy's strength on the blood moon scale.
 const enemyRank = () => currentRank() + (abyss() ? 35 : 0);
 // Wolf follows the higher rank, so changing difficulty never locks the character.
@@ -235,21 +235,22 @@ const trophyVisible = ([id]) =>
     ? wolfUnlocked()
     : !["abyss", "collector"].includes(id) || abyssUnlocked();
 const trophyCount = () => {
-  const visible = trophies.filter(trophyVisible);
+  const visible = [...trophies.filter(trophyVisible), ...practiceAwards];
   const won = visible.filter(([id]) => hasTrophy(id)).length;
   const open = openModes();
   const reached = open.reduce((sum, i) => sum + milestones(rankOf(i)), 0);
   // Each difficulty also lists its next goal.
   return won + reached + "/" + (visible.length + reached + open.length);
 };
-progress.trophies = trophies
+progress.trophies = [...trophies, ...practiceAwards]
   .filter(
     ([id]) =>
       (Array.isArray(progress.trophies) && progress.trophies.includes(id)) ||
       (progress.rank > 1 && ["first", "bridge"].includes(id)),
   )
   .map(([id]) => id);
-const wolfPlayer = () => wolfUnlocked() && progress.fighter === "wolf";
+if (![1, 2, 3].includes(progress.dojoStage) || !qualified()) delete progress.dojoStage;
+const wolfPlayer = () => !practice && wolfUnlocked() && progress.fighter === "wolf";
 const playerName = () => (wolfPlayer() ? "アイン・ウォルフ" : "レイブン");
 function award(score) {
   const fresh = trophies.filter(
@@ -297,18 +298,22 @@ $("#trophies").onclick = () => {
       ];
     });
   });
+  function trophyRow([name, goal, won]) {
+    const row = document.createElement("div");
+    const title = document.createElement("b");
+    title.textContent = (won ? "🏆 " : "◇ ") + name;
+    row.classList.toggle("won", won);
+    row.append(title, goal);
+    return row;
+  }
+  const earnedRow = ([id, name, goal]) => trophyRow([name, goal, hasTrophy(id)]);
+  const category = document.createElement("h3");
+  category.textContent = "月影の修練場";
   $("#trophyList").replaceChildren(
-    ...[
-      ...ranks,
-      ...trophies.filter(trophyVisible).map(([id, name, goal]) => [name, goal, hasTrophy(id)]),
-    ].map(([name, goal, won]) => {
-      const row = document.createElement("div"),
-        title = document.createElement("b");
-      title.textContent = (won ? "🏆 " : "◇ ") + name;
-      row.classList.toggle("won", won);
-      row.append(title, goal);
-      return row;
-    }),
+    ...ranks.map(trophyRow),
+    ...trophies.filter(trophyVisible).map(earnedRow),
+    category,
+    ...practiceAwards.map(earnedRow),
   );
   $("#hall").showModal();
 };
@@ -405,6 +410,7 @@ function relicPower(i, level, gold) {
 // Only the equipped ring grants post-cap effects. Mastery keeps the flat bonus.
 function ringEffects(level = progress.equip === 3 ? progress.relics[3] : 0,
   gold = progress.gold[3]) {
+  if (practice) level = 0;
   return {
     damage: Math.ceil(Math.max(0, level - 8) * 5 * (gold ? 1.5 : 1)),
     mp: level >= 15 ? 1 : 0,
@@ -461,6 +467,7 @@ progress.worn = (Array.isArray(progress.worn) ? progress.worn : [])
   .slice(0, treasureSlots());
 // The amount of an equipped treasure, or null without it.
 function treasure(id) {
+  if (practice) return null;
   const i = treasures.findIndex(([name]) => name === id);
   return progress.worn.includes(i) ? treasures[i][3](progress.treasures[i]) : null;
 }
@@ -487,7 +494,7 @@ function wound(amount) {
   hp += heal;
   effect(hero, "+" + heal, "#ff8fae");
 }
-const bonus = (i) =>
+const bonus = (i) => practice ? 0 :
   progress.equip === i
     ? relicPower(i, progress.relics[i], progress.gold[i])
     : progress.mastery[i] === 3
@@ -870,6 +877,7 @@ function rollUnavoidable() {
 function forecast() {
   const previous = unavoidable;
   unavoidable = mixed = elusive = null;
+  if (practice) return practiceForecast();
   if (gald() ? t === 1 :
     t > 0 && !previous && !danger() && !sweep() && !swarm && rollUnavoidable()) {
     unavoidable = sureMoves[duel() ? (wolfPlayer() ? "raven" : "wolf") : encounter];
@@ -918,6 +926,7 @@ function rollCounter() {
 }
 const parryOnly = () => fierce() && fierceTurn === "parry";
 function rollCritical() {
+  if (practice) return false;
   return Math.random() < 0.15;
 }
 const fierce = () => fierceTurn && !danger() && !sweep() && hitCount() > 0;
@@ -936,7 +945,7 @@ const wolfChains = {
 };
 const linkFor = (i) =>
   (wolfPlayer() ? wolfChains : chains)[previousSkill + "-" + i];
-const partnerAvailable = () => route === fullRoute && roundIndex() >= 2;
+const partnerAvailable = () => !practice && route === fullRoute && roundIndex() >= 2;
 const twinReady = () =>
   partnerAvailable() && heat === 100 && charge === 4;
 const twinName = "双極月蝕";
@@ -1056,7 +1065,7 @@ const wingButton = $("#wing"),
   rushButton = $("#rush"),
   flurry = $("#flurry");
 wingButton.onclick = () => {
-  if (busy || feathers < 4 || wings) return;
+  if (practice || busy || feathers < 4 || wings) return;
   wings = 3;
   feathers = 0;
   announce(spirit() + "覚醒");
@@ -1130,7 +1139,7 @@ const rushPower = () => {
   return Math.round(base * (100 + ringEffects().rush) / 100);
 };
 rushButton.onclick = async () => {
-  if (busy || rushed || stagger !== 100) return;
+  if (practice || busy || rushed || stagger !== 100) return;
   busy = rushed = true;
   main.dataset.view = "attack";
   draw("Space またはタップで連撃！");
@@ -1675,6 +1684,7 @@ async function finishingBlow(critical = false) {
 }
 // Resolve all damage to an enemy here, including counters and finishers.
 function enemyEvades(result, roll = Math.random()) {
+  if (practice) return false;
   return (
     !gald() &&
     !swarm &&
@@ -1808,7 +1818,7 @@ async function resolveStrike(pressure, boosted, counter, critical) {
 }
 
 const value = (i, spent = progress.spent) =>
-  attributes[i][1] + spent[i] * attributes[i][2];
+  attributes[i][1] + (practice ? 0 : spent[i] * attributes[i][2]);
 const points = (spent = progress.spent) =>
   rankUps(progress) * 3 +
   progress.fullWins -
@@ -2078,6 +2088,10 @@ async function shootBat(i) {
     renderSwarm();
     draw("分身を撃破　◆　本体は群れの中");
   }
+  if (practice) {
+    if (!stats.batShot) return practiceMiss("分身に当たった。");
+    advancePractice();
+  }
 }
 function siphon(n) {
   const heal = Math.min(max[w] - life, Math.ceil(Math.min(hp, n) / 2));
@@ -2119,6 +2133,7 @@ function downKey() {
   return encounter;
 }
 function aim() {
+  if (practice && stepNow() !== "shot") return;
   if (busy || fired || mp < 1 || optionsOpen() || scope.open) return;
   const title = katana() ? "飛翔斬" : "精密射撃";
   $("#aimHeading").firstChild.nodeValue = title;
@@ -2391,7 +2406,7 @@ function draw(msg) {
   $("#guardNotice").textContent =
     "防御態勢　軽減35%・回避" + evasionRate() + "%";
   aimButton.disabled =
-    busy ||
+    (practice && stepNow() !== "shot") || busy ||
     fired ||
     mp === 0 ||
     (!swarm &&
@@ -2485,11 +2500,22 @@ function draw(msg) {
       ? "蝙蝠 " + swarm.ids.length + "匹　◆ " + (katana() ? "飛翔斬" : "精密射撃") + "で本体を狙え"
       : "吸血 50%　攻撃＋" + thirst * 3;
   updateCombatPanel();
+  if (practice) {
+    $("#rank").textContent = "修練";
+    $("#wave").textContent = practice.name;
+    $("#turn").textContent = (practice.index + 1) + " / " + practice.steps.length;
+    $("#wearing").textContent = "固定能力・装備なし";
+    if (!busy) {
+      msg = practiceTips[stepNow()];
+      if (["strike", "moon", "finish", "break", "hit"].includes(stepNow()))
+        $("#intent").textContent = "攻撃の機会";
+    }
+  }
   $("#log").textContent = msg;
   buttons.forEach(
     (b, i) =>
       (b.disabled =
-        busy ||
+        busy || (practice && !practiceCommand(i)) ||
         (i === 5 && mp < 1) ||
         (i === 2 && mp < 3) ||
         (i === 3 && (!pots || hp === value(0))) ||
@@ -2514,7 +2540,7 @@ function start(stage) {
   clearImpacts();
   encounter = stage === 0 ? "duel" : stage === 1 ? "boss" : stage;
   const round = Number(encounter === "boss");
-  const openingRound = roundIndex() === 0 || stage === 0;
+  const openingRound = !!practice || roundIndex() === 0 || stage === 0;
   if (openingRound) runDamage = 0;
   setHeat(0);
   armorBroken = swarmSeen = false;
@@ -2532,7 +2558,7 @@ function start(stage) {
   gearLabels();
   resetShot();
   sovereign = !gald() && !vampire() && currentRank() % 10 === 0;
-  rare = !gald() && !vampire() && !sovereign && rollRare();
+  rare = !practice && !gald() && !vampire() && !sovereign && rollRare();
   main.classList.toggle("sovereign", sovereign);
   main.classList.toggle("rare", !!rare);
   main.dataset.variant = rare?.id ?? "";
@@ -3194,7 +3220,7 @@ function blackFeatherMotion() {
 }
 const ravenMotion = ravenPicker(),
   playerMotion = () =>
-    wolfPlayer()
+    practice ? "thrust" : wolfPlayer()
       ? Math.random() < 0.65
         ? "thrust"
         : "sweepCut"
@@ -4049,7 +4075,7 @@ for (const b of all("#response button")) {
 document.addEventListener("keydown", (e) => {
   if (
     e.repeat ||
-    modal.open ||
+    modal.open || dojo.open ||
     optionsOpen() ||
     training.open ||
     $("#armory").open ||
@@ -4115,7 +4141,12 @@ document.addEventListener("keydown", (e) => {
     }
   } else if (!busy && /^[1-6]$/.test(e.key)) buttons[Number(e.key) - 1].click();
 });
-function timing(
+async function timing(...args) {
+  const result = await timingRing(...args);
+  if (practice) practice.results.push(result);
+  return result;
+}
+function timingRing(
   attack,
   duration,
   windup = null,
@@ -4951,6 +4982,7 @@ async function act(i) {
     updateMusic();
     draw($("#log").textContent);
   }
+  if (practice) return practiceTurn(i, before, lifeBefore);
   if (!life) return end(true);
   if (w && !awakened && life <= max[w] / 2) await awaken();
   if (swarm && life < lifeBefore) {
@@ -5157,7 +5189,7 @@ async function enemyTurn(guarding, counter = false) {
         ? j % 2
           ? "sweepCut"
           : "feint"
-        : foeMotion();
+        : practice ? ["thrust", "sweepCut", "cleave"][j] : foeMotion();
     if (gald()) {
       if (t % 4 === 1) spark(enemy, "#ff691c", 30, 42);
       else tone(92, 38, 0.5, 0.18, "triangle");
@@ -5570,6 +5602,7 @@ function showTitle() {
   warm([...heroPoses(), ...foePoses(route[0])]);
   $("#begin").textContent = "戦闘開始";
   $("#begin").disabled = false;
+  $("#dojoButton").disabled = false;
 }
 function routeLabel() {
   $("#route").textContent = route === fullRoute ? "4連戦　⇄" : "2連戦　⇄";
@@ -5589,6 +5622,12 @@ $("#difficulty").onclick = () => {
   displayRank();
 };
 difficultyLabel();
+$("#dojoButton").onclick = dojoMenu;
+$("#leaveDojo").onclick = () => {
+  if (busy || !practice) return;
+  leavePractice();
+  dojoMenu();
+};
 $("#begin").onclick = () => {
   main.classList.remove("opening");
   enableMusic();

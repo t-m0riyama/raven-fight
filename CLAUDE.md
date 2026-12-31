@@ -34,7 +34,7 @@ node tests/run.cjs                   # build, then all tests; add names to run o
 
 ## Battle architecture (`src/battle.js`)
 
-One classic script with top-level state and functions, sharing state through globals. CSS reacts to classes and `data-*` attributes on `<main>` (`data-view`, `data-encounter`, `data-heat`, `boss`, `night`, `wings` and so on).
+The build loads `src/practice.js` (月影の修練場) before `src/battle.js` in one classic script with top-level state and functions, sharing state through globals. CSS reacts to classes and `data-*` attributes on `<main>` (`data-view`, `data-encounter`, `data-heat`, `boss`, `night`, `wings` and so on).
 
 A turn flows through these functions:
 
