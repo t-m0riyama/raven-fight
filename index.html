@@ -4986,8 +4986,10 @@ function dojoMenu() {
   const stage = unlocked ? (progress.dojoStage || 0) : 0;
   dojoAction(unlocked ? (learned(8) ? "✓ " : "") + exams[stage][0] + "へ" : "全8課題の合格で解放",
     () => brief(8 + stage), "primary").disabled = !unlocked;
-  dojoAction(trialPassed("master") ? "極伝　修羅の試練" : "極伝　卒業試験の合格で解放",
-    advancedMenu, "trial").disabled = !trialPassed("master");
+  const graduated = trialPassed("master");
+  const trialLabel = (trialPassed("final") ? "✓ " : "") + "極伝　修羅の試練";
+  dojoAction(graduated ? trialLabel : "極伝　卒業試験の合格で解放",
+    advancedMenu, "trial").disabled = !graduated;
   dojoAction("タイトルへ戻る", () => dojo.close());
   displayDojo();
 }
