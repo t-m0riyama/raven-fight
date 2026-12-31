@@ -91,14 +91,18 @@ const headPart = () =>
           ? "帽子"
           : "角";
 const roundIndex = () => route.indexOf(encounter);
-const guide = $("#guide");
-$("#guideButton").onclick = () => {
-  if (!busy || main.classList.contains("opening")) {
-    guide.showModal();
+const guide = $("#guide"), settings = $("#settings");
+const optionsOpen = () => guide.open || settings.open;
+for (const panel of [guide, settings]) {
+  $("#" + panel.id + "Button").onclick = () => {
+    if (busy && !main.classList.contains("opening")) return;
+    panel.showModal();
     updateMusic();
-  }
-};
+  };
+  panel.addEventListener("close", updateMusic);
+}
 $("#resume").onclick = () => guide.close();
+$("#closeSettings").onclick = () => settings.close();
 const saveKey = "raven.moonbridge.v1";
 const attributes = [
   ["最大HP", 150, 12],
@@ -2115,7 +2119,7 @@ function downKey() {
   return encounter;
 }
 function aim() {
-  if (busy || fired || mp < 1 || guide.open || scope.open) return;
+  if (busy || fired || mp < 1 || optionsOpen() || scope.open) return;
   const title = katana() ? "飛翔斬" : "精密射撃";
   $("#aimHeading").firstChild.nodeValue = title;
   scope.setAttribute("aria-label", title);
@@ -2703,7 +2707,7 @@ const main = $("main"),
 let audio,
   muted = false,
   input = null;
-const quality = $("#quality");
+const quality = $("#quality").elements.namedItem("level");
 const levels = ["low", "standard", "high"];
 let automatic = 1;
 try {
@@ -2721,7 +2725,7 @@ function sizeEffect(canvas, width, height) {
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
 }
-quality.onchange = () => {
+$("#quality").onchange = () => {
   try { localStorage.setItem("raven.quality", quality.value); } catch {}
   automatic = 1;
   slow = fast = 0;
@@ -2796,7 +2800,7 @@ function updateMusic() {
   $("#listen").hidden = muted || audio.state === "running";
   for (const [name, track] of Object.entries(tracks)) {
     const gain = track.gain.gain;
-    const volume = guide.open
+    const volume = optionsOpen()
       ? 0.09
       : modal.open
         ? 0.16
@@ -2867,7 +2871,6 @@ function enableMusic() {
 document.addEventListener("pointerdown", enableMusic);
 document.addEventListener("keydown", enableMusic);
 document.addEventListener("visibilitychange", updateMusic);
-guide.addEventListener("close", updateMusic);
 $("#listen").onclick = enableMusic;
 enableMusic();
 // Keep overlapping transients under control without compressing the music.
@@ -4015,6 +4018,7 @@ document.addEventListener("touchmove", (e) => {
     resetTaps();
 }, { passive: true });
 document.addEventListener("touchend", (e) => {
+  if (settings.contains(e.target)) return resetTaps();
   if (!tapStart || e.touches.length) return;
   tapStart = null;
   const { clientX: x, clientY: y } = e.changedTouches[0];
@@ -4046,7 +4050,7 @@ document.addEventListener("keydown", (e) => {
   if (
     e.repeat ||
     modal.open ||
-    guide.open ||
+    optionsOpen() ||
     training.open ||
     $("#armory").open ||
     $("#hall").open ||
@@ -4823,7 +4827,7 @@ async function supportAttack() {
 }
 
 async function act(i) {
-  if (busy || guide.open || scope.open || buttons[i].disabled) return;
+  if (busy || optionsOpen() || scope.open || buttons[i].disabled) return;
   busy = true;
   stats.turns++;
 

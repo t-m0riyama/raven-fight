@@ -885,7 +885,7 @@ main.eclipse #hero.striking[data-motion="thrust"] .thrust {
 #options button:hover {
   background: #553b20;
 }
-main[data-view] #guideButton {
+main[data-view] :is(#guideButton, #settingsButton) {
   visibility: hidden;
 }
 #guide {
@@ -893,7 +893,7 @@ main[data-view] #guideButton {
   max-height: 90dvh;
   padding: 24px;
 }
-#guide p {
+:is(#guide, #settings) p {
   font-size: 15px;
   color: #eee7d5;
   line-height: 1.7;
@@ -901,22 +901,78 @@ main[data-view] #guideButton {
   text-align: left;
   margin: 8px 0;
 }
-#guide h2 {
+:is(#guide, #settings) h2 {
   letter-spacing: 5px;
   margin: 0 0 15px;
 }
 #guide b {
   color: var(--gold);
 }
-#guide label {
-  display: block;
-  margin-top: 18px;
+#settings {
+  padding: 20px;
+  max-height: 90dvh;
+}
+#settings label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  text-align: left;
   cursor: pointer;
 }
-#guide input {
+#quality fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#quality legend {
+  margin: 0 auto 10px;
+}
+.qualityRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+#quality label {
+  position: relative;
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+#quality input, #quality span {
+  position: absolute;
+  inset: 0;
+}
+#quality input {
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+#quality span {
+  display: grid;
+  place-items: center;
+  background: #141c21;
+  border: 1px solid #957c53;
+  pointer-events: none;
+}
+#quality input:checked + span {
+  background: var(--gold);
+  color: #141c21;
+  font-weight: bold;
+}
+#quality input:focus-visible + span {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+#settings #assist {
+  width: 20px;
+  height: 20px;
+  margin: 0;
   accent-color: #c19855;
 }
-#guide button,
+:is(#guide, #settings) button,
 #hard {
   font-size: 16px;
 }
@@ -2489,7 +2545,8 @@ button.gilded b {
     left: 43%;
     right: auto;
     top: 3%;
-    display: flex;
+    display: grid;
+    gap: 4px;
   }
   #wing,
   #rush:not([hidden]) {
@@ -4431,11 +4488,6 @@ main.wings:not(.wolfPlayer) #hero > canvas.bladeTide {
   mix-blend-mode: screen;
 }
 
-#quality {
-  font: inherit;
-  font-size: max(16px, 1em);
-  padding: 4px 8px;
-}
 main:is([data-quality="standard"], [data-quality="low"]) :is(
   .rain.near, .weather.wisps, .windParticle:nth-child(even),
   .heatSparks span:nth-child(even), .soulDust span:nth-child(even)
@@ -4487,6 +4539,34 @@ main.eclipse:is([data-quality="standard"], [data-quality="low"]) figure svg.trai
   }
   main:is([data-quality="standard"], [data-quality="low"]) #cut.duet span {
     z-index: 2;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  #settings {
+    padding: 12px 18px;
+  }
+  #settings h2, #settings p {
+    margin: 0 0 5px;
+  }
+  #settings p {
+    font-size: 14px;
+    line-height: 1.4;
+    margin: 6px 0 0;
+  }
+  #quality legend {
+    margin-bottom: 5px;
+  }
+  #settings button {
+    padding: 8px;
+    margin-top: 4px;
+  }
+}
+@media (max-width: 760px) and (max-height: 540px) and (orientation: landscape) {
+  main:not(.opening) #options {
+    left: auto;
+    right: 55%;
+    top: 10%;
   }
 }
 
@@ -4578,7 +4658,8 @@ main.eclipse:is([data-quality="standard"], [data-quality="low"]) figure svg.trai
       </footer>
       <div id="options">
         <button id="sound" aria-pressed="true">音 ON</button>
-        <button id="guideButton">戦闘指南</button>
+        <button id="guideButton" aria-haspopup="dialog">戦闘指南</button>
+        <button id="settingsButton" aria-haspopup="dialog">設定</button>
       </div>
       <div id="cut" hidden>
         <span>
@@ -4663,14 +4744,6 @@ main.eclipse:is([data-quality="standard"], [data-quality="low"]) figure svg.trai
       </dialog>
       <dialog id="guide" aria-labelledby="guideTitle">
       <h2 id="guideTitle">戦闘指南</h2>
-      <label>グラフィック品質
-        <select id="quality">
-          <option value="auto">自動</option>
-          <option value="high">高画質</option>
-          <option value="standard">標準</option>
-          <option value="low">軽量</option>
-        </select>
-      </label>
       <p><b>HEAT　攻めるほど高まるリスク</b><br>追撃・回避・パリィ・跳躍・反転・蝙蝠の本体射撃の成功で＋15、失敗で−20。黒羽斬や魔角三連斬、敵の連撃は1段ずつ判定します。50以上で足元に橙の炎が出ます。覚醒中はレイブンの背に蒼い光を帯びた黒翼、ウォルフの背後に魔角を持つ悪魔の幻影が現れます。100で与ダメージ＋40％、被ダメージ＋30％。被弾時はダメージ決定後に減少。月蝕と断罪乱舞は発動時のヒートを維持し、攻撃後に0に戻ります。各戦の開始時も0です（熾火の心臓の装備中を除く）。</p>
       <p id="wolfGuide" hidden><b>アイン・ウォルフの剣技</b><br>ヤギ頭の悪魔と契約し、その力で人々を守る正義のハンター。<br>① 速突きは命中で自分の体勢を15回復。⑥ 足払いは低い薙ぎ払いで敵の体勢を55削ります。命中後、次の手で③ 魔角三連斬を使うと合計威力＋30。魔角三連斬は斬り込み、横薙ぎ、突きの3連撃で、ブレイク倍率は全段に適用。各段の輪に合わせてSpaceか追撃を1回ずつ入力。成功した段は必中で威力＋12／6／6、ブレイク量＋4／2／2。⑤ 断罪乱舞は必中で、入力成功ごとにMP＋1、ブレイク量＋10。魔角覚醒中は足払いも必中。通常攻撃・黒羽斬・月蝕の強化は速突き・魔角三連斬・断罪乱舞に引き継がれます。</p>
       <p><b>熔岩の門番・ガルド</b><br>装甲中はダメージ30％減。ブレイク蓄積は1.5倍。装甲を砕くと以降のダメージが1.3倍になります。橙の熔岩吐息は回避、青の地砕は跳躍で反撃。</p>
@@ -4730,11 +4803,27 @@ main.eclipse:is([data-quality="standard"], [data-quality="low"]) figure svg.trai
       <p><b>ランクと強化</b><br>ランクは通常戦・血月・冥月で別々に上がり、敵の強さは選択中の難易度のランクで決まります。4連戦を制覇すると、その難易度のランク＋1。通常戦と血月では強化＋4ポイント。2連戦ではランクもポイントも増えません。能力強化とポイントは全難易度で共通です。連戦数と難易度はタイトル左上で切り替えます。</p>
       <p><b>最高難度・冥月</b><br>血月のランク30で4連戦を制覇すると解放。敵は血月ランク36相当から始まり、ブレイク耐性・フェイント・カウンターも血月に換算したランクで決まります。4連戦の制覇で冥月のランクだけが上がります。強化ポイントは増えません。</p>
       <p><b>秘宝</b><br>冥月のランク5・10・15…で4連戦を制覇すると、3択から1つ獲得。装備とは別の専用枠に着け、タイトルの「装備」で付け替えます。同じ秘宝を取るとLv.5まで強化。ランク30の制覇で2枠になります。選ばずに進んだ秘宝は、次の制覇でもう一度選べます。獲得ポイントは結果画面かタイトルで使えます。通常戦か血月でランク20に到達すると、強化画面の「強化をリセット」で何度でも無料で振り直せます。</p>
+      <button id="resume">閉じる</button>
+    </dialog>
+    <dialog id="settings" aria-labelledby="settingsTitle">
+      <h2 id="settingsTitle">設定</h2>
+      <form id="quality">
+        <fieldset>
+          <legend>グラフィック品質</legend>
+          <div class="qualityRow">
+            <label><input type="radio" name="level" value="auto" checked><span>自動</span></label>
+            <label><input type="radio" name="level" value="high"><span>高画質</span></label>
+            <label><input type="radio" name="level" value="standard"><span>標準</span></label>
+            <label><input type="radio" name="level" value="low"><span>軽量</span></label>
+          </div>
+        </fieldset>
+      </form>
+      <p>「自動」は戦闘中の動作に合わせて画質を調整します。動きがカクつくときは「軽量」をお試しください。</p>
       <label>
         <input type="checkbox" id="assist" />
         タイミング判定をゆるくする
       </label>
-      <button id="resume">閉じる</button>
+      <button id="closeSettings">閉じる</button>
     </dialog>
     <dialog id="level" aria-labelledby="levelTitle">
       <h2 id="levelTitle">能力強化</h2>
@@ -4840,14 +4929,18 @@ const headPart = () =>
           ? "帽子"
           : "角";
 const roundIndex = () => route.indexOf(encounter);
-const guide = $("#guide");
-$("#guideButton").onclick = () => {
-  if (!busy || main.classList.contains("opening")) {
-    guide.showModal();
+const guide = $("#guide"), settings = $("#settings");
+const optionsOpen = () => guide.open || settings.open;
+for (const panel of [guide, settings]) {
+  $("#" + panel.id + "Button").onclick = () => {
+    if (busy && !main.classList.contains("opening")) return;
+    panel.showModal();
     updateMusic();
-  }
-};
+  };
+  panel.addEventListener("close", updateMusic);
+}
 $("#resume").onclick = () => guide.close();
+$("#closeSettings").onclick = () => settings.close();
 const saveKey = "raven.moonbridge.v1";
 const attributes = [
   ["最大HP", 150, 12],
@@ -6864,7 +6957,7 @@ function downKey() {
   return encounter;
 }
 function aim() {
-  if (busy || fired || mp < 1 || guide.open || scope.open) return;
+  if (busy || fired || mp < 1 || optionsOpen() || scope.open) return;
   const title = katana() ? "飛翔斬" : "精密射撃";
   $("#aimHeading").firstChild.nodeValue = title;
   scope.setAttribute("aria-label", title);
@@ -7452,7 +7545,7 @@ const main = $("main"),
 let audio,
   muted = false,
   input = null;
-const quality = $("#quality");
+const quality = $("#quality").elements.namedItem("level");
 const levels = ["low", "standard", "high"];
 let automatic = 1;
 try {
@@ -7470,7 +7563,7 @@ function sizeEffect(canvas, width, height) {
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
 }
-quality.onchange = () => {
+$("#quality").onchange = () => {
   try { localStorage.setItem("raven.quality", quality.value); } catch {}
   automatic = 1;
   slow = fast = 0;
@@ -7545,7 +7638,7 @@ function updateMusic() {
   $("#listen").hidden = muted || audio.state === "running";
   for (const [name, track] of Object.entries(tracks)) {
     const gain = track.gain.gain;
-    const volume = guide.open
+    const volume = optionsOpen()
       ? 0.09
       : modal.open
         ? 0.16
@@ -7616,7 +7709,6 @@ function enableMusic() {
 document.addEventListener("pointerdown", enableMusic);
 document.addEventListener("keydown", enableMusic);
 document.addEventListener("visibilitychange", updateMusic);
-guide.addEventListener("close", updateMusic);
 $("#listen").onclick = enableMusic;
 enableMusic();
 // Keep overlapping transients under control without compressing the music.
@@ -8764,6 +8856,7 @@ document.addEventListener("touchmove", (e) => {
     resetTaps();
 }, { passive: true });
 document.addEventListener("touchend", (e) => {
+  if (settings.contains(e.target)) return resetTaps();
   if (!tapStart || e.touches.length) return;
   tapStart = null;
   const { clientX: x, clientY: y } = e.changedTouches[0];
@@ -8795,7 +8888,7 @@ document.addEventListener("keydown", (e) => {
   if (
     e.repeat ||
     modal.open ||
-    guide.open ||
+    optionsOpen() ||
     training.open ||
     $("#armory").open ||
     $("#hall").open ||
@@ -9572,7 +9665,7 @@ async function supportAttack() {
 }
 
 async function act(i) {
-  if (busy || guide.open || scope.open || buttons[i].disabled) return;
+  if (busy || optionsOpen() || scope.open || buttons[i].disabled) return;
   busy = true;
   stats.turns++;
 

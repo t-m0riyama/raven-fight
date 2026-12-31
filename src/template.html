@@ -94,7 +94,8 @@
       </footer>
       <div id="options">
         <button id="sound" aria-pressed="true">音 ON</button>
-        <button id="guideButton">戦闘指南</button>
+        <button id="guideButton" aria-haspopup="dialog">戦闘指南</button>
+        <button id="settingsButton" aria-haspopup="dialog">設定</button>
       </div>
       <div id="cut" hidden>
         <span>
@@ -179,14 +180,6 @@
       </dialog>
       <dialog id="guide" aria-labelledby="guideTitle">
       <h2 id="guideTitle">戦闘指南</h2>
-      <label>グラフィック品質
-        <select id="quality">
-          <option value="auto">自動</option>
-          <option value="high">高画質</option>
-          <option value="standard">標準</option>
-          <option value="low">軽量</option>
-        </select>
-      </label>
       <p><b>HEAT　攻めるほど高まるリスク</b><br>追撃・回避・パリィ・跳躍・反転・蝙蝠の本体射撃の成功で＋15、失敗で−20。黒羽斬や魔角三連斬、敵の連撃は1段ずつ判定します。50以上で足元に橙の炎が出ます。覚醒中はレイブンの背に蒼い光を帯びた黒翼、ウォルフの背後に魔角を持つ悪魔の幻影が現れます。100で与ダメージ＋40％、被ダメージ＋30％。被弾時はダメージ決定後に減少。月蝕と断罪乱舞は発動時のヒートを維持し、攻撃後に0に戻ります。各戦の開始時も0です（熾火の心臓の装備中を除く）。</p>
       <p id="wolfGuide" hidden><b>アイン・ウォルフの剣技</b><br>ヤギ頭の悪魔と契約し、その力で人々を守る正義のハンター。<br>① 速突きは命中で自分の体勢を15回復。⑥ 足払いは低い薙ぎ払いで敵の体勢を55削ります。命中後、次の手で③ 魔角三連斬を使うと合計威力＋30。魔角三連斬は斬り込み、横薙ぎ、突きの3連撃で、ブレイク倍率は全段に適用。各段の輪に合わせてSpaceか追撃を1回ずつ入力。成功した段は必中で威力＋12／6／6、ブレイク量＋4／2／2。⑤ 断罪乱舞は必中で、入力成功ごとにMP＋1、ブレイク量＋10。魔角覚醒中は足払いも必中。通常攻撃・黒羽斬・月蝕の強化は速突き・魔角三連斬・断罪乱舞に引き継がれます。</p>
       <p><b>熔岩の門番・ガルド</b><br>装甲中はダメージ30％減。ブレイク蓄積は1.5倍。装甲を砕くと以降のダメージが1.3倍になります。橙の熔岩吐息は回避、青の地砕は跳躍で反撃。</p>
@@ -246,11 +239,27 @@
       <p><b>ランクと強化</b><br>ランクは通常戦・血月・冥月で別々に上がり、敵の強さは選択中の難易度のランクで決まります。4連戦を制覇すると、その難易度のランク＋1。通常戦と血月では強化＋4ポイント。2連戦ではランクもポイントも増えません。能力強化とポイントは全難易度で共通です。連戦数と難易度はタイトル左上で切り替えます。</p>
       <p><b>最高難度・冥月</b><br>血月のランク30で4連戦を制覇すると解放。敵は血月ランク36相当から始まり、ブレイク耐性・フェイント・カウンターも血月に換算したランクで決まります。4連戦の制覇で冥月のランクだけが上がります。強化ポイントは増えません。</p>
       <p><b>秘宝</b><br>冥月のランク5・10・15…で4連戦を制覇すると、3択から1つ獲得。装備とは別の専用枠に着け、タイトルの「装備」で付け替えます。同じ秘宝を取るとLv.5まで強化。ランク30の制覇で2枠になります。選ばずに進んだ秘宝は、次の制覇でもう一度選べます。獲得ポイントは結果画面かタイトルで使えます。通常戦か血月でランク20に到達すると、強化画面の「強化をリセット」で何度でも無料で振り直せます。</p>
+      <button id="resume">閉じる</button>
+    </dialog>
+    <dialog id="settings" aria-labelledby="settingsTitle">
+      <h2 id="settingsTitle">設定</h2>
+      <form id="quality">
+        <fieldset>
+          <legend>グラフィック品質</legend>
+          <div class="qualityRow">
+            <label><input type="radio" name="level" value="auto" checked><span>自動</span></label>
+            <label><input type="radio" name="level" value="high"><span>高画質</span></label>
+            <label><input type="radio" name="level" value="standard"><span>標準</span></label>
+            <label><input type="radio" name="level" value="low"><span>軽量</span></label>
+          </div>
+        </fieldset>
+      </form>
+      <p>「自動」は戦闘中の動作に合わせて画質を調整します。動きがカクつくときは「軽量」をお試しください。</p>
       <label>
         <input type="checkbox" id="assist" />
         タイミング判定をゆるくする
       </label>
-      <button id="resume">閉じる</button>
+      <button id="closeSettings">閉じる</button>
     </dialog>
     <dialog id="level" aria-labelledby="levelTitle">
       <h2 id="levelTitle">能力強化</h2>
