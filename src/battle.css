@@ -4599,3 +4599,49 @@ main.practicing #wearing { color: var(--gold); }
   border-color: var(--gold);
   color: #ffe6ae;
 }
+
+#modes button { padding-inline: clamp(5px, 2vw, 14px); }
+#replayPicker {
+  background: linear-gradient(150deg, #1c2c39, #090f16 75%);
+  max-height: 92dvh;
+  padding: 16px;
+  text-align: center;
+}
+#replayPicker h2 { margin: 0 0 12px; letter-spacing: 3px; }
+#replayPicker p { font: 14px/1.6 system-ui; color: #eee6d6; margin: 12px 0; }
+#replayModes, .rankSteps { display: flex; gap: 4px; }
+#replayPicker button, #replayRank {
+  min-height: 44px;
+  margin: 0;
+  padding: 4px;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+#replayPicker [aria-pressed=true], #replayPicker #playReplay {
+  background: #593d22;
+  border-color: var(--gold);
+}
+#replayPicker #cancelReplay { margin-top: 6px; }
+#replayPicker .rankSteps button { flex: 1; min-width: 0; padding: 0; white-space: nowrap; font: bold 15px system-ui; }
+#replayRank {
+  width: 26%;
+  text-align: center;
+  background: #060c12;
+  color: var(--gold);
+  border: 1px solid #987647;
+}
+#replayRange { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--gold); }
+#replayInfo, #replayTotal {
+  padding: 8px;
+  white-space: pre-line;
+  font: 15px/1.6 system-ui;
+  background: #02070c77;
+  color: var(--gold);
+}
+#reselect { margin-top: 10px; font-size: 16px; }
+
+@media (max-height: 600px) {
+  #replayPicker { padding: 10px; }
+  #replayPicker p { margin: 6px 0; letter-spacing: 0; }
+  #replayPicker h2 { margin-bottom: 6px; font-size: 20px; }
+}
