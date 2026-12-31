@@ -154,7 +154,8 @@ function setMode(next) {
   deep = next === 2;
 }
 const rankOf = (i) => progress[modes[i][1]];
-const currentRank = () => practice ? 1 : rankOf(mode());
+let replay = null;
+const currentRank = () => practice ? 1 : replay?.rank ?? rankOf(mode());
 // The enemy's strength on the blood moon scale.
 const enemyRank = () => currentRank() + (abyss() ? 35 : 0);
 // Wolf follows the higher rank, so changing difficulty never locks the character.
@@ -262,7 +263,7 @@ function award(score) {
   if (
     w &&
     route === fullRoute &&
-    nextRank % 10 === 0
+    !replay && nextRank % 10 === 0
   )
     names.push(
       milestoneName(nextRank, mode()) +
@@ -1830,6 +1831,7 @@ const points = (spent = progress.spent) =>
   progress.fullWins -
   spent.reduce((a, b) => a + b, 0);
 function displayRank() {
+  $("#battleLabel").textContent = replay ? "再挑戦 ◆ " + modeName() : "RAVEN FIGHT";
   $("#rank").textContent = "RANK " + currentRank();
   $("#training").textContent =
     "ランク " + currentRank() + "　｜　能力強化　" + points() + " pt";
@@ -2548,6 +2550,7 @@ function start(stage) {
   const round = Number(encounter === "boss");
   const openingRound = !!practice || roundIndex() === 0 || stage === 0;
   if (openingRound) runDamage = 0;
+  if (openingRound && replay) startReplayRecord();
   setHeat(0);
   armorBroken = swarmSeen = false;
   thirst = 0;
@@ -4081,7 +4084,7 @@ for (const b of all("#response button")) {
 document.addEventListener("keydown", (e) => {
   if (
     e.repeat ||
-    modal.open || dojo.open ||
+    modal.open || dojo.open || $("#replayPicker").open ||
     optionsOpen() ||
     training.open ||
     $("#armory").open ||
@@ -4339,6 +4342,8 @@ function showRating(win) {
   const card = $("#rating");
   $("#earned").hidden = true;
   if (win) award(score);
+  $("#replayTotal").hidden = !replay;
+  if (replay) recordReplayScore(score, win && !!w);
   card.dataset.grade = grade;
   $("#grade").textContent = grade;
   $("#score").textContent = score.toLocaleString("ja-JP");
@@ -4405,7 +4410,7 @@ async function end(win) {
       : playerName() + "は力尽きた。";
   showRating(win);
   const cleared = win && !next,
-    rankUp = cleared && route === fullRoute;
+    rankUp = !replay && cleared && route === fullRoute;
   if (rankUp) {
     progress[modes[mode()][1]]++;
     if (!abyss()) progress.fullWins++;
@@ -4423,11 +4428,13 @@ async function end(win) {
         : treasureDue() || !rollTreasures().length
           ? ""
           : "　秘宝はランク" + Math.ceil(currentRank() / 5) * 5 + "の制覇で");
+  } else if (cleared && replay) {
+    $("dialog p").textContent = modeName() + " ランク " + replay.rank + "　再挑戦制覇";
   } else if (cleared)
     $("dialog p").textContent = "2連戦ではランクは上がりません。";
   $("#upgrade").textContent = "能力強化　残り " + points() + " pt";
-  $("#upgrade").hidden = !((rankUp && !abyss()) || (cleared && points() > 0));
-  $("#hard").hidden = next || (!win && !night);
+  $("#upgrade").hidden = !!replay || !((rankUp && !abyss()) || (cleared && points() > 0));
+  $("#hard").hidden = !!replay || next || (!win && !night);
   const other = [1, win && abyssUnlocked() ? 2 : 0, 1][mode()];
   $("#hard").textContent =
     (other > mode()
@@ -4449,6 +4456,8 @@ async function end(win) {
     $("#again").textContent =
       "ランク " + currentRank() + " へ" + (night ? "（" + modeName() + "）" : "");
   if (night && win && !next) $("h1").textContent = modeName() + "　踏破";
+  $("#reselect").hidden = !replay || next;
+  if (replay && !next) $("#again").textContent = "同じランクに再挑戦";
   $("#again").onclick = () => {
     modal.close();
 
@@ -4462,8 +4471,13 @@ async function end(win) {
     fallen.getAnimations().forEach((a) => a.cancel());
     showTitle();
   };
-  learn(win);
-  rewards(win && (duel() || w === 1), rankUp && abyss() && treasureDue());
+  $("#reselect").onclick = () => {
+    const selected = mode(), rank = replay.rank;
+    $("#home").click();
+    openReplayPicker(selected, rank);
+  };
+  learn(win && !replay);
+  rewards(!replay && win && (duel() || w === 1), rankUp && abyss() && treasureDue());
   modal.showModal();
   modal.scrollTop = 0;
   if (!reducedMotion.matches)
@@ -5558,6 +5572,12 @@ function wolfIdle() {
 }
 const ravenGun = $("#gun").src;
 function showTitle() {
+  if (replay) {
+    setMode(replay.originalMode);
+    route = replay.originalRoute;
+    replay = null;
+    routeLabel();
+  }
   clearImpacts();
   busy = true;
 
@@ -5609,6 +5629,7 @@ function showTitle() {
   $("#begin").textContent = "戦闘開始";
   $("#begin").disabled = false;
   $("#dojoButton").disabled = false;
+  $("#replayButton").disabled = false;
 }
 function routeLabel() {
   $("#route").textContent = route === fullRoute ? "4連戦　⇄" : "2連戦　⇄";
@@ -5635,13 +5656,14 @@ $("#leaveDojo").onclick = () => {
   leavePractice();
   menu();
 };
-$("#begin").onclick = () => {
+$("#begin").onclick = beginCampaign;
+function beginCampaign() {
   main.classList.remove("opening");
   enableMusic();
   tone(580, 130, 0.35);
   start(route[0]);
   field.animate([{ opacity: 0.2 }, { opacity: 1 }], 520);
-};
+}
 
 Promise.all([
   sprite("@H"),

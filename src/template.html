@@ -13,7 +13,7 @@
       <div id="titleLinks">
         <button id="trophies" disabled>♜ トロフィー</button>
         <button id="dojoButton" disabled>修練場</button>
-      </div><div id="modes"><button id="route"></button><button id="difficulty"></button></div><div id="titleScreen">
+      </div><div id="modes"><button id="route"></button><button id="difficulty"></button><button id="replayButton" disabled>ランク再挑戦</button></div><div id="titleScreen">
         <div class="sigil" aria-hidden="true">✦</div>
         <div role="heading" aria-level="1" class="wordmark">RAVEN <span>FIGHT</span></div>
         <div class="subtitle">月蝕の橋</div>
@@ -23,7 +23,7 @@
         <button id="listen">♪　タップでタイトル曲を再生</button>
       </div>
       <header>
-        <strong>RAVEN FIGHT <em id="rank"></em></strong>
+        <strong><span id="battleLabel">RAVEN FIGHT</span> <em id="rank"></em></strong>
         <span id="wave"></span>
         <span id="turn"></span><div id="wearing"></div><button id="aim" disabled>◎ 精密射撃　F</button><button id="wing" disabled></button><button id="rush" hidden>ラッシュ X</button><div id="chainHint"></div>
       </header>
@@ -145,13 +145,31 @@
           <div class="gradeBox">戦闘評価<output id="grade"></output></div>
           <div class="scoreBox">SCORE<div><output id="score"></output> / 10,000</div></div>
         </div>
-        <div id="record"></div>
+        <div id="record"></div><div id="replayTotal" hidden></div>
         <details><summary>採点の内訳と戦績</summary><div id="pointsList"></div><output id="stats"></output></details>
       </div><div id="earned" hidden></div><div id="mastery"></div><div hidden id="loot"><div id="lootTitle"></div><div id="choices"></div></div>
       <button hidden id="upgrade"></button>
       <button id="again"></button>
+      <button id="reselect" hidden>ランクを選び直す</button>
       <button id="home">タイトルへ戻る</button>
       <button hidden id="hard">高難度「血月」に挑む</button>
+    </dialog>
+    <dialog id="replayPicker" aria-labelledby="replayHeading">
+      <h2 id="replayHeading">ランク再挑戦</h2>
+      <div id="replayModes"></div>
+      <p id="replayLimit"></p>
+      <div id="replayControls">
+        <div class="rankSteps">
+          <button data-step="-10">−10</button><button data-step="-1">−1</button>
+          <input type="number" id="replayRank" aria-label="再挑戦ランク" inputmode="numeric" min="1" required>
+          <button data-step="1">+1</button><button data-step="10">+10</button>
+        </div>
+        <input type="range" id="replayRange" min="1" aria-label="ランク調整">
+        <div id="replayInfo" aria-live="polite"></div>
+      </div>
+      <p>現在の装備・能力で4連戦。<br>戦績とトロフィーのみ記録。<br>報酬・習熟・ランク上昇なし。</p>
+      <button id="playReplay">再挑戦する</button>
+      <button id="cancelReplay">タイトルへ戻る</button>
     </dialog>
     <dialog id="scope" aria-label="精密射撃">
       <div id="aimHeading">精密射撃<div id="aimInfo"></div></div>
@@ -188,6 +206,7 @@
       <p id="wolfGuide" hidden><b>アイン・ウォルフの剣技</b><br>ヤギ頭の悪魔と契約し、その力で人々を守る正義のハンター。<br>① 速突きは命中で自分の体勢を15回復。⑥ 足払いは低い薙ぎ払いで敵の体勢を55削ります。命中後、次の手で③ 魔角三連斬を使うと合計威力＋30。魔角三連斬は斬り込み、横薙ぎ、突きの3連撃で、ブレイク倍率は全段に適用。各段の輪に合わせてSpaceか追撃を1回ずつ入力。成功した段は必中で威力＋12／6／6、ブレイク量＋4／2／2。⑤ 断罪乱舞は必中で、入力成功ごとにMP＋1、ブレイク量＋10。魔角覚醒中は足払いも必中。通常攻撃・黒羽斬・月蝕の強化は速突き・魔角三連斬・断罪乱舞に引き継がれます。</p>
       <p><b>熔岩の門番・ガルド</b><br>装甲中はダメージ30％減。ブレイク蓄積は1.5倍。装甲を砕くと以降のダメージが1.3倍になります。橙の熔岩吐息は回避、青の地砕は跳躍で反撃。</p>
       <p><b>夜伯・ヴェスパー</b><br>吸血で与ダメージの半分を回復し、攻撃力が上昇。蝙蝠に分裂したら精密射撃で赤い瞳と金の首飾りを探します。数字かタップで本体に当てると即ブレイク。通常攻撃で1匹、MP技で3匹を散らし、奥義は変身を解除。群れは攻撃後に人型に戻ります。</p>
+      <p><b>ランク再挑戦</b><br>タイトルから制覇済みのランクを指定し、現在の装備と能力で4連戦に挑めます。装備・秘宝・習熟・強化ポイント・ランク上昇はありません。戦闘トロフィーは獲得可能です。難易度とランク別に挑戦回数、制覇回数、制覇時の最高合計点を記録します。</p>
       <p><b>戦闘評価</b><br>各戦で敵HP削減3000点、勝利時の被害抑制2000点・速攻1500点、入力精度2500点、ブレイクと部位破壊が各500点で計1000点まで。合計9700点からSS、9000点からS、8000点からA、6800点からB、4000点からC、未満はD。育成ランクとは別の評価です。</p>
       <p><b>相棒の支援攻撃</b><br>4連戦の第3・第4戦で、ターン終了時に3％の確率で相棒が援護します。レイブンは「黒羽一閃」、ウォルフは「迅雷斬」で必中の一撃を放ち、MPを全回復します。威力は強化・装備込みの通常攻撃の1.5倍（四捨五入）で、ヒートと敵の防御が影響します。会心は発生せず、ブレイクゲージと次の攻撃の倍率は維持されます。</p>
       <p><b>共闘奥義・双極月蝕</b><br>4連戦の第3・4戦でヒート100、奥義ゲージ最大のとき、5か奥義ボタンで発動。相棒が必ず追撃し、合計威力は通常奥義の1.5倍。3回すべて成功すると2倍。発動後はヒートと奥義ゲージを使い切ります。</p>
@@ -282,6 +301,7 @@
     <script>
       @PRACTICE
       @SCRIPT
+      @REPLAY
     </script>
   </body>
 </html>

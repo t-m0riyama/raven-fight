@@ -90,6 +90,7 @@ def build() -> None:
     html = (SRC / "template.html").read_text(encoding="utf-8")
     html = html.replace("@PRACTICE", (SRC / "practice.js").read_text(encoding="utf-8"))
     html = html.replace("@SCRIPT", (SRC / "battle.js").read_text(encoding="utf-8"))
+    html = html.replace("@REPLAY", (SRC / "replay.js").read_text(encoding="utf-8"))
     html = html.replace("@STYLES", (SRC / "battle.css").read_text(encoding="utf-8"))
     html = html.replace("@THEME", data_url(ASSETS / "audio/title.mp3", "audio/mpeg"))
     html = html.replace("@SCORE", data_url(ASSETS / "audio/battle.mp3", "audio/mpeg"))
