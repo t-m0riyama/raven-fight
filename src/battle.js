@@ -2741,6 +2741,12 @@ let slow = 0, fast = 0;
   let frames = 0, since, last, longest = 0, stalls = 0;
   function sampleFrame(now) {
     requestAnimationFrame(sampleFrame);
+    // Results keep busy set, but their frame rate says nothing about combat.
+    if (modal.open) {
+      since = last = undefined;
+      frames = longest = stalls = slow = fast = 0;
+      return;
+    }
     if (!busy && !input && quality.value === "auto" && main.dataset.quality !== levels[automatic])
       applyQuality();
     if ((!profile && (quality.value !== "auto" || !busy)) ||

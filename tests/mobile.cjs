@@ -29,8 +29,22 @@ const { pathToFileURL } = require("node:url");
         window.sample(time += interval);
         seen.push(main.dataset.quality);
       }
+      // end() leaves busy set until the next encounter starts.
+      busy = true;
+      for (let i = 0; i < 260; i++) window.sample(time += 16);
+      modal.showModal();
+      for (let i = 0; i < 400; i++) window.sample(time += 16);
+      modal.close();
+      busy = false;
+      window.sample(time += 16);
+      seen.push(main.dataset.quality);
+      busy = true;
+      for (let i = 0; i < 70; i++) window.sample(time += 16);
+      busy = false;
+      window.sample(time += 16);
+      seen.push(main.dataset.quality);
       return seen;
-    }), ["standard", "low", "low", "standard"]);
+    }), ["standard", "low", "low", "standard", "standard", "standard"]);
     for (const [level, width] of [["high", 620], ["standard", 465], ["low", 310]]) {
       assert.deepEqual(await p.evaluate(level => {
         quality.value = level;
