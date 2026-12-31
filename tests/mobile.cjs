@@ -29,22 +29,49 @@ const { pathToFileURL } = require("node:url");
         window.sample(time += interval);
         seen.push(main.dataset.quality);
       }
-      // end() leaves busy set until the next encounter starts.
-      busy = true;
-      for (let i = 0; i < 260; i++) window.sample(time += 16);
-      modal.showModal();
-      for (let i = 0; i < 400; i++) window.sample(time += 16);
-      modal.close();
-      busy = false;
-      window.sample(time += 16);
-      seen.push(main.dataset.quality);
-      busy = true;
-      for (let i = 0; i < 70; i++) window.sample(time += 16);
-      busy = false;
-      window.sample(time += 16);
-      seen.push(main.dataset.quality);
       return seen;
-    }), ["standard", "low", "low", "standard", "standard", "standard"]);
+    }), ["standard", "low", "low", "standard"]);
+
+    // A long dialog must not count as combat. A short one keeps the gap below
+    // the sampler's 1 s stall cutoff, exposing any leftover partial window.
+    for (const dialogFrames of [400, 2]) {
+      for (const win of [true, false]) {
+        const level = win ? "high" : "low";
+        const result = await p.evaluate(async ({ win, dialogFrames }) => {
+          quality.value = "auto";
+          quality.onchange();
+          const step = win ? 16 : 34;
+          const framesPerWindow = Math.ceil(1000 / step);
+          const threshold = win ? 5 : 2;
+          let time = 0;
+          const sample = count => {
+            for (let i = 0; i < count; i++) window.sample(time += step);
+          };
+          // Leave half a window and all but one required consecutive sample.
+          busy = true;
+          sample(1 + Math.floor((threshold - 0.5) * framesPerWindow));
+          await end(win);
+          if (!modal.open) throw Error("Missing battle results");
+          sample(dialogFrames);
+          $("#again").click();
+          if (modal.open || busy || encounter !== route[win ? 1 : 0])
+            throw Error("Battle did not restart");
+
+          // Start immediately so an idle frame cannot clear the partial window.
+          busy = true;
+          sample(1 + Math.floor((threshold - 0.25) * framesPerWindow));
+          busy = false;
+          sample(1);
+          const before = main.dataset.quality;
+          busy = true;
+          sample(1 + framesPerWindow);
+          busy = false;
+          sample(1);
+          return [before, main.dataset.quality];
+        }, { win, dialogFrames });
+        assert.deepEqual(result, ["standard", level], JSON.stringify({ win, dialogFrames }));
+      }
+    }
     for (const [level, width] of [["high", 620], ["standard", 465], ["low", 310]]) {
       assert.deepEqual(await p.evaluate(level => {
         quality.value = level;
