@@ -39,7 +39,7 @@ const { pathToFileURL } = require("node:url");
         const level = win ? "high" : "low";
         const result = await p.evaluate(async ({ win, dialogFrames }) => {
           quality.value = "auto";
-          quality.onchange();
+          $("#quality").onchange();
           const step = win ? 16 : 34;
           const framesPerWindow = Math.ceil(1000 / step);
           const threshold = win ? 5 : 2;
@@ -75,7 +75,7 @@ const { pathToFileURL } = require("node:url");
     for (const [level, width] of [["high", 620], ["standard", 465], ["low", 310]]) {
       assert.deepEqual(await p.evaluate(level => {
         quality.value = level;
-        quality.onchange();
+        $("#quality").onchange();
         const sky = document.querySelector("#sky");
         main.classList.add("eclipse");
         const during = getComputedStyle(sky).animationPlayState;
