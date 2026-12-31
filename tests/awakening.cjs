@@ -62,7 +62,8 @@ const { pathToFileURL } = require("node:url");
     assert.deepEqual(await p.evaluate(() => {
       const bolt = hero.querySelector(".bolt.guard");
       const ink = bolt.getContext("2d");
-      const sleeve = ink.getImageData(294, Math.round(bolt.height * .425) - 93, 48, 55);
+      const scale = bolt.width / 490;
+      const sleeve = ink.getImageData(294 * scale, Math.round(bolt.height * .425 - 93 * scale), 48 * scale, 55 * scale);
       const blue = sleeve.data.some((v, i, pixels) => i % 4 === 2 && v > pixels[i - 2] && pixels[i + 1] > 10);
       discharge("final", .5);
       const voice = [...thunderVoices][0];

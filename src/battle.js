@@ -5,7 +5,48 @@ const $ = (s) => document.querySelector(s),
   hero = $("#hero"),
   enemy = $("#enemy"),
   modal = $("dialog"),
-  wait = (n) => new Promise((r) => setTimeout(r, n));
+  wait = (n) => new Promise((r) => gameTimer(r, n));
+// Battle time excludes time spent in another app.
+const timers = new Set();
+let pausedAt = document.hidden ? performance.now() : null;
+let pausedMs = 0, pausedAnimations = [];
+const gameNow = () => (pausedAt ?? performance.now()) - pausedMs;
+function gameTimer(callback, delay) {
+  const deadline = gameNow() + delay;
+  let id;
+  const timer = {
+    pause() { clearTimeout(id); },
+    resume() {
+      id = setTimeout(() => {
+        timers.delete(timer);
+        callback();
+      }, Math.max(0, deadline - gameNow()));
+    },
+    cancel() {
+      timer.pause();
+      timers.delete(timer);
+    },
+  };
+  timers.add(timer);
+  if (pausedAt === null) timer.resume();
+  return timer;
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && pausedAt === null) {
+    pausedAt = performance.now();
+    for (const timer of timers) timer.pause();
+    pausedAnimations = document.getAnimations().filter(a => a.playState === "running");
+    for (const animation of pausedAnimations) animation.pause();
+  } else if (!document.hidden && pausedAt !== null) {
+    pausedMs += performance.now() - pausedAt;
+    pausedAt = null;
+    for (const timer of timers) timer.resume();
+    for (const animation of pausedAnimations)
+      if (animation.playState === "paused") animation.play();
+    pausedAnimations = [];
+  }
+});
+
 const foes = ["アイン・ウォルフ", "モルグラン"],
   max = [],
   moves = [
@@ -722,6 +763,7 @@ function recoverEnemy(amount, reason) {
       670,
     );
     for (let i = 0; i < 12; i++) {
+      if (!showParticle(i)) continue;
       const mote = document.createElement("span");
       mote.className = "recoveryMote";
       enemy.append(mote);
@@ -1099,7 +1141,7 @@ rushButton.onclick = async () => {
   );
   flurry.textContent = "連打　SPACE　0 / 8";
   await new Promise((resolve) => {
-    const timer = setTimeout(resolve, duration);
+    const timer = gameTimer(resolve, duration);
     rushTap = () => {
       if (count >= 8 || !life) return;
       const amount = Math.min(life, power * (count === 7 ? 3 : 1));
@@ -1130,7 +1172,7 @@ rushButton.onclick = async () => {
       flurry.textContent = count + " HIT　−" + total;
       draw("ブレイクラッシュ　" + count + " / 8");
       if (count === 8 || !life) {
-        clearTimeout(timer);
+        timer.cancel();
         resolve();
       }
     };
@@ -1349,6 +1391,8 @@ function lightning(kind, sprite, portrait = false) {
   ));
   const [x, y, u, v] = bladeAxes[kind],
     ctx = bolt.getContext("2d");
+  sizeEffect(bolt, w, h);
+  ctx.scale(bolt.width / w, bolt.height / h);
   ctx.globalCompositeOperation = "lighter";
   function redraw() {
     ctx.clearRect(0, 0, w, h);
@@ -1375,10 +1419,10 @@ function lightning(kind, sprite, portrait = false) {
         ? "dodge"
         : "guard";
     if (!document.hidden && (portrait || kind === active)) redraw();
-    if (!reducedMotion.matches) setTimeout(refresh, 75);
+    if (!reducedMotion.matches) gameTimer(refresh, 75);
   }
   redraw();
-  if (!reducedMotion.matches) setTimeout(refresh, 75);
+  if (!reducedMotion.matches) gameTimer(refresh, 75);
   return bolt;
 }
 
@@ -1390,7 +1434,7 @@ function lightningContact(final) {
   if (!box.width || !box.height) return;
   const canvas = document.createElement("canvas");
   canvas.className = "combatFx wolfStrike";
-  const w = (canvas.width = Math.min(1280, world.clientWidth)),
+  const w = (canvas.width = Math.round(Math.min(1280, world.clientWidth) * effectScale())),
     h = (canvas.height = Math.round((w * box.height) / box.width));
   const c = canvas.getContext("2d"),
     scale = w / box.width;
@@ -2448,26 +2492,21 @@ function draw(msg) {
         (i === 4 && charge < 4)),
   );
 }
-// Remove the near-white matte at runtime without modifying the source PNGs.
+// Keep the existing canvas layout, with alpha baked into the WebP.
 async function sprite(src) {
-  let img = new Image();
+  const img = new Image();
   img.src = src;
   await img.decode();
-  let c = document.createElement("canvas"),
-    ctx = c.getContext("2d");
-  c.width = img.width;
-  c.height = img.height;
-  ctx.drawImage(img, 0, 0);
-  const data = ctx.getImageData(0, 0, c.width, c.height);
-  let d = data.data;
-  for (let i = 0; i < d.length; i += 4)
-    d[i + 3] = Math.min(255, (252 - Math.min(d[i], d[i + 1], d[i + 2])) * 3);
-  ctx.putImageData(data, 0, 0);
-  return c;
+  const canvas = document.createElement("canvas");
+  canvas.width = img.width;
+  canvas.height = img.height;
+  canvas.getContext("2d").drawImage(img, 0, 0);
+  return canvas;
 }
 let sprites;
 // The two routes share duel and boss encounters, but award different recovery.
 function start(stage) {
+  silhouettes = new WeakMap();
   clearImpacts();
   encounter = stage === 0 ? "duel" : stage === 1 ? "boss" : stage;
   const round = Number(encounter === "boss");
@@ -2664,6 +2703,83 @@ const main = $("main"),
 let audio,
   muted = false,
   input = null;
+const quality = $("#quality");
+const levels = ["low", "standard", "high"];
+let automatic = 1;
+try {
+  const saved = localStorage.getItem("raven.quality");
+  if (levels.includes(saved)) quality.value = saved;
+} catch {}
+function applyQuality() {
+  main.dataset.quality = quality.value === "auto" ? levels[automatic] : quality.value;
+}
+function effectScale() {
+  return { high: 1, standard: .75, low: .5 }[main.dataset.quality];
+}
+function sizeEffect(canvas, width, height) {
+  const scale = effectScale();
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+}
+quality.onchange = () => {
+  try { localStorage.setItem("raven.quality", quality.value); } catch {}
+  automatic = 1;
+  slow = fast = 0;
+  applyQuality();
+};
+applyQuality();
+
+// Sample active combat only. Apply pending changes between turns.
+const profile = new URLSearchParams(location.search).has("perf");
+if (profile && window.PerformanceObserver?.supportedEntryTypes?.includes("longtask")) {
+  new PerformanceObserver(list => {
+    for (const task of list.getEntries()) console.debug("RAVEN task (ms)", task.duration);
+  }).observe({ type: "longtask" });
+}
+let slow = 0, fast = 0;
+{
+  let frames = 0, since, last, longest = 0, stalls = 0;
+  function sampleFrame(now) {
+    requestAnimationFrame(sampleFrame);
+    // Results keep busy set, but their frame rate says nothing about combat.
+    if (modal.open) {
+      since = last = undefined;
+      frames = longest = stalls = slow = fast = 0;
+      return;
+    }
+    if (!busy && !input && quality.value === "auto" && main.dataset.quality !== levels[automatic])
+      applyQuality();
+    if ((!profile && (quality.value !== "auto" || !busy)) ||
+        main.classList.contains("opening") || document.hidden || now - last > 1000) {
+      since = last = undefined;
+      frames = longest = stalls = 0;
+      return;
+    }
+    if (since === undefined) {
+      since = last = now;
+      return;
+    }
+    const gap = now - last;
+    last = now;
+    longest = Math.max(longest, gap);
+    if (gap > 50) stalls++;
+    frames++;
+    if (now - since < 1000) return;
+    const fps = frames * 1000 / (now - since);
+    if (profile) console.debug("RAVEN", { fps, frameMs: 1000 / fps, longest, stalls, quality: main.dataset.quality });
+    if (quality.value === "auto" && busy && main.dataset.quality === levels[automatic]) {
+      slow = fps < 45 ? slow + 1 : 0;
+      fast = fps >= 57 ? fast + 1 : 0;
+      if (slow >= 2 || fast >= 5) {
+        automatic = Math.max(0, Math.min(2, automatic + (slow ? -1 : 1)));
+        slow = fast = 0;
+      }
+    }
+    since = now;
+    frames = longest = stalls = 0;
+  }
+  requestAnimationFrame(sampleFrame);
+}
 const tracks = {};
 let effects, mix;
 function updateMusic() {
@@ -2898,7 +3014,7 @@ function impactSound(kind, heavy = false, short = false, volume = 1) {
 function shatter() {
   impactSound("break", true);
   for (let i = 0; i < 5; i++)
-    setTimeout(() => {
+    gameTimer(() => {
       noise(7900, 1600, 0.13, 0.34, true);
       tone(3100 - i * 380, 630, 0.24, 0.056);
     }, 37 * i);
@@ -2983,8 +3099,16 @@ function effect(target, value, color) {
     950,
   ).onfinish = () => n.remove();
 }
+// Keep the same number of random draws across quality settings.
+function showParticle(index) {
+  return index % ({ high: 1, standard: 2, low: 4 }[main.dataset.quality]) === 0;
+}
 function spark(target, color, x = 50, y = 45) {
   for (let j = 0; j < 22; j++) {
+    const angle = Math.random() * 360;
+    const distances = [Math.random(), Math.random()];
+    const duration = 300 + Math.random() * 350;
+    if (!showParticle(j)) continue;
     const dot = document.createElement("div");
     dot.style =
       "position:absolute;top:" +
@@ -2994,20 +3118,19 @@ function spark(target, color, x = 50, y = 45) {
       "%;width:28px;height:2px;background:white;box-shadow:0 0 7px 2px " +
       color;
     target.append(dot);
-    const angle = Math.random() * 360;
     dot.animate(
       [0, 1].map((k) => ({
         transform:
           "rotate(" +
           angle +
           "deg) translateX(" +
-          k * (40 + Math.random() * 165) +
+          k * (40 + distances[k] * 165) +
           "px) scaleX(" +
           (1 - k) +
           ")",
         opacity: 1 - k,
       })),
-      300 + Math.random() * 350,
+      duration,
     ).onfinish = () => dot.remove();
   }
 }
@@ -3224,7 +3347,7 @@ function wolfPath(kind, special) {
 }
 // A small flat copy of a pose for afterimages. Filtering full-size images for
 // each one halves the frame rate on phones.
-const silhouettes = new WeakMap();
+let silhouettes = new WeakMap();
 function silhouette(pose) {
   let shape = silhouettes.get(pose);
   if (!shape) {
@@ -3255,6 +3378,7 @@ function paintTide(c, t, quick) {
   const sheet = fade * unit((338 - t) / 122);
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  c.scale(c.canvas.width / 860, c.canvas.height / 720);
   c.translate(Math.max(0, t - 218) * .42, 350);
   c.scale(scale, 1);
   const curl = 160 * unit((t - 28) / 170);
@@ -3320,15 +3444,15 @@ function bladeTide(kind, contact, quick = false) {
   const pose = hero.querySelector("img." + kind);
   const canvas = document.createElement("canvas");
   canvas.className = "combatFx bladeTide";
-  canvas.width = 860;
-  canvas.height = 720;
+  sizeEffect(canvas, 860, 720);
   canvas.setAttribute("aria-hidden", "true");
   hero.querySelector(".bladeTide")?.remove();
   hero.append(canvas);
   const c = canvas.getContext("2d");
-  const start = performance.now() + contact;
+  const start = gameNow() + contact;
   let placed = false;
-  function frame(now) {
+  function frame() {
+    const now = gameNow();
     if (!canvas.isConnected) return;
     const t = (now - start) * (quick ? 3 : 1);
     if (t >= 658 || reducedMotion.matches) return canvas.remove();
@@ -3343,8 +3467,8 @@ function bladeTide(kind, contact, quick = false) {
         const size = ratio / 1.1;
         canvas.style.left = x + "px";
         canvas.style.top = y - 350 * size + "px";
-        canvas.style.width = canvas.width * size + "px";
-        canvas.style.height = canvas.height * size + "px";
+        canvas.style.width = 860 * size + "px";
+        canvas.style.height = 720 * size + "px";
         canvas.style.transformOrigin = "0 " + 350 * size + "px";
         canvas.style.rotate = high ? (kind === "rise" ? "-23deg" : "-6deg") : "0deg";
         placed = true;
@@ -3380,13 +3504,14 @@ function attackPose(kind, special) {
       hero.classList.remove("striking");
   };
   if (reducedMotion.matches) {
-    setTimeout(release, duration);
+    gameTimer(release, duration);
     return;
   }
   const hold = impact + (special ? 310 : 95) / duration;
   const pose = hero.querySelector("." + kind);
-  for (let i = 1; i <= (wings ? 6 : 3); i++)
-    setTimeout(
+  const echoes = Math.ceil((wings ? 6 : 3) * effectScale() ** 2);
+  for (let i = 1; i <= echoes; i++)
+    gameTimer(
       () => {
         if (!hero.classList.contains("striking")) return;
         const ghost = silhouette(pose);
@@ -3425,7 +3550,7 @@ function attackPose(kind, special) {
           wings ? 345 : 230,
         ).onfinish = () => box.remove();
       },
-      move.delay * (0.48 + (0.48 * i) / (wings ? 6 : 3)),
+      move.delay * (0.48 + (0.48 * i) / echoes),
     );
   const blend = poseBlend(kind, duration, impact * 0.93, hold + 0.06);
   blend.onfinish = release;
@@ -3685,7 +3810,7 @@ function fracture() {
       { delay: 150, duration: 550, fill: "forwards", easing: "ease-out" });
   }
   pane.insertAdjacentHTML("afterbegin", `<svg viewBox="-50 -50 100 100">${paths}</svg>`);
-  setTimeout(() => {
+  gameTimer(() => {
     if (!pane.isConnected) return;
     shatter();
     tone(160, 35, 0.32, 0.22);
@@ -3870,8 +3995,8 @@ async function hit(a, b, n, special = false, motion, critical = false) {
   if (!critical)
     effect(b, "−" + n, a === hero && enemyGuarding() ? "#8aeaff" : "white");
 }
-function answer(action) {
-  if (input) input(action);
+function answer(action, stamp) {
+  if (input && !document.hidden) input(action, stamp);
 }
 // Some mobile browsers still zoom on repeated taps despite touch-action.
 let tapStart, lastTap;
@@ -3910,11 +4035,11 @@ for (const b of all("#response button")) {
   b.onpointerdown = (e) => {
     if (e.button === 0) {
       e.preventDefault();
-      answer(b.dataset.action);
+      answer(b.dataset.action, e.timeStamp);
     }
   };
   b.onclick = (e) => {
-    if (e.detail === 0) answer(b.dataset.action);
+    if (e.detail === 0) answer(b.dataset.action, e.timeStamp);
   };
 }
 document.addEventListener("keydown", (e) => {
@@ -3982,7 +4107,7 @@ document.addEventListener("keydown", (e) => {
     }[e.code];
     if (action) {
       e.preventDefault();
-      answer(action);
+      answer(action, e.timeStamp);
     }
   } else if (!busy && /^[1-6]$/.test(e.key)) buttons[Number(e.key) - 1].click();
 });
@@ -3996,7 +4121,7 @@ function timing(
   trick = "",
 ) {
   // Judge the ring the player actually saw, even if rendering briefly stalls.
-  let previous = performance.now(),
+  let previous = gameNow(),
     remaining = duration;
   const assist = $("#assist").checked ? 1.65 : 1;
   const windowMs = mode === "guard" ? 175 : mode === "pulse" ? 185 : 125;
@@ -4054,9 +4179,20 @@ function timing(
           : result,
       );
     }
-    input = (action) => {
+    // Use the frame visible at event creation, even if delivery crossed a frame.
+    const history = [];
+    input = (action, stamp) => {
+      if (stamp > 0 && stamp < history[0]?.time) return;
       if (!allowed.includes(action)) return;
       if (restricted && action !== mode) return finish("wrong");
+      if (stamp > 0 && stamp <= performance.now()) {
+        for (let i = history.length - 1; i >= 0; i--) {
+          if (history[i].time <= stamp) {
+            remaining = history[i].value;
+            break;
+          }
+        }
+      }
       const error = -remaining;
       const tolerance = {
         strike: 185,
@@ -4072,7 +4208,7 @@ function timing(
       );
     };
     function tick() {
-      const now = performance.now();
+      const now = gameNow();
       // 迅雷 hangs back, then closes at 1.7 times the speed, so its windows are shorter too.
       const pace = trick === "rush" ? (remaining > 520 ? 0.75 : 1.7) : 1;
       remaining -= (Math.min(48, now - previous) * pace) / assist;
@@ -4084,6 +4220,7 @@ function timing(
         announce("フェイント");
         tone(650, 180, 0.22, 0.16, "triangle");
       }
+      history.push({ time: performance.now(), value: remaining });
       if (windup) windup.currentTime = Math.min(duration, duration - remaining);
       ring.style.setProperty("--size", Math.max(0.4, 1 + remaining * 0.00063));
       const veiled = trick === "veil" && remaining <= 430;
@@ -4306,7 +4443,7 @@ function judgmentHit(index) {
   noise(680, 88, 0.14, 0.36, true);
   tone(174 - index * 11, 55, final ? 0.42 : 0.26, 0.31, "triangle");
   if (index >= 2)
-    setTimeout(
+    gameTimer(
       () => tone(84, 32, final ? 0.52 : 0.32, final ? 0.34 : 0.21),
       32,
     );
@@ -4317,7 +4454,7 @@ function pulseSound(result, index) {
     impactSound(["rise", "dive", "sweepCut"][index], false, false, 0.8);
   } else if (result === "early") {
     tone(205, 165, 0.16, 0.23, "triangle");
-    setTimeout(() => tone(205, 165, 0.16, 0.23, "triangle"), 110);
+    gameTimer(() => tone(205, 165, 0.16, 0.23, "triangle"), 110);
   } else tone(365, 86, 0.54, 0.24, "triangle");
 }
 function ultimateDamage(successes, critical, twin) {
@@ -4330,16 +4467,16 @@ function ultimateDamage(successes, critical, twin) {
 function cutinTide() {
   const canvas = document.createElement("canvas");
   canvas.className = "cutinTide awakenedArt";
-  canvas.width = 620;
-  canvas.height = 669;
+  sizeEffect(canvas, 620, 669);
+  canvas.style.aspectRatio = "620 / 669";
   canvas.setAttribute("aria-hidden", "true");
   const c = canvas.getContext("2d");
   const wave = document.createElement("canvas");
-  wave.width = 860;
-  wave.height = 720;
+  sizeEffect(wave, 860, 720);
   const ink = wave.getContext("2d");
-  const start = performance.now();
-  function frame(now) {
+  const start = gameNow();
+  function frame() {
+    const now = gameNow();
     if (!canvas.isConnected || reducedMotion.matches) return canvas.remove();
     const elapsed = now - start;
     // Hold the crest through the portrait reveal before the spray disperses.
@@ -4349,10 +4486,11 @@ function cutinTide() {
       paintTide(ink, t, false);
       c.clearRect(0, 0, canvas.width, canvas.height);
       c.save();
+      c.scale(canvas.width / 620, canvas.height / 669);
       c.translate(315, 98);
       // Curl below the raised blade, into the visible part of the cut-in.
       c.transform(.52, -.155, 0, -.92, 0, 0);
-      c.drawImage(wave, 0, -350);
+      c.drawImage(wave, 0, -350, 860, 720);
       c.restore();
     }
     requestAnimationFrame(frame);
@@ -4391,6 +4529,7 @@ async function partnerStrike(amount, perfect) {
   if (!still) {
     noise(450, 4200, 0.3, 0.3);
     for (let i = 0; i < 12; i++) {
+      if (!showParticle(i)) continue;
       const mote = document.createElement("i");
       mote.style.cssText = "position:absolute;pointer-events:none;left:" +
         (10 + i * 3) + "%;top:" + (34 + (i * 13) % 32) +
@@ -4419,7 +4558,11 @@ async function partnerStrike(amount, perfect) {
   tone(120, 32, 0.38, 0.23, "triangle");
   effect(enemy, "−" + amount, color);
   if (perfect && !still) {
-    field.animate([{ boxShadow: "inset 0 0 10vh #ffda75ac" }, { boxShadow: "none" }], 420);
+    // Rasterize the glow once instead of blurring the entire field every frame.
+    const glow = document.createElement("div");
+    glow.style.cssText = "position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 10vh #ffda75ac";
+    field.append(glow);
+    glow.animate([{ opacity: 1 }, { opacity: 0 }], 420).onfinish = () => glow.remove();
   }
   await wait(still ? 480 : 150);
   await ally.animate([{ opacity: 1 }, { opacity: 0 }], 270).finished;
@@ -4467,10 +4610,14 @@ async function eclipse() {
       bladeTrail(enemy, kind, "#9effe1");
   } else
     for (let k = 0; k < 32; k++) {
+      const top = Math.random() * 90;
+      const rotation = Math.random() * 360;
+      const duration = 500 + Math.random() * 400;
+      if (!showParticle(k)) continue;
       const feather = document.createElement("div");
       feather.style =
         "position:absolute;top:" +
-        Math.random() * 90 +
+        top +
         "%;left:-10%;height:12px;width:68px;background:linear-gradient(#060514 44%,#937791 50%,#140c28 57%);border-radius:100% 0;box-shadow:0 0 6px #e4d5ff;z-index:2";
       field.append(feather);
       feather.animate(
@@ -4478,10 +4625,10 @@ async function eclipse() {
           { transform: "rotate(30deg)" },
           {
             transform:
-              "translate(125vw,-15vh) rotate(" + Math.random() * 360 + "deg)",
+              "translate(125vw,-15vh) rotate(" + rotation + "deg)",
           },
         ],
-        { duration: 500 + Math.random() * 400, delay: k * 14 },
+        { duration, delay: k * 14 },
       ).onfinish = () => feather.remove();
     }
   camera(
@@ -4505,7 +4652,7 @@ async function eclipse() {
         mp = Math.min(5, mp + 1);
         const step = ["thrust", "sweepCut", "cleave"][i];
         attackPose(step, false);
-        setTimeout(() => {
+        gameTimer(() => {
           bladeTrail(enemy, step, "#90ffdf");
           spark(enemy, "#b2ffed");
           judgmentHit(i);
@@ -4951,7 +5098,7 @@ async function enemyTurn(guarding, counter = false) {
   if (fierce()) {
     announce(parryOnly() ? "回避不可" : "パリィ不可");
     tone(260, 77, 0.43, 0.22, "triangle");
-    setTimeout(() => tone(220, 62, 0.4, 0.2, "triangle"), 155);
+    gameTimer(() => tone(220, 62, 0.4, 0.2, "triangle"), 155);
   }
   for (let j = 0; j < count; j++) {
     draw(
@@ -5043,7 +5190,7 @@ async function enemyTurn(guarding, counter = false) {
     }
     response.classList.remove("drainHit");
     enemy.classList.add("swing");
-    setTimeout(() => enemy.classList.remove("swing", "blocked"), 460);
+    gameTimer(() => enemy.classList.remove("swing", "blocked"), 460);
     const departure = getComputedStyle(enemy).transform;
     windup.cancel();
     if (!reducedMotion.matches)
@@ -5311,11 +5458,15 @@ async function pose(src, name) {
 const cold = new Set();
 let warming = false;
 async function warm(images) {
+  // A route or encounter change supersedes pending decodes.
+  cold.clear();
   for (const image of images) cold.add(image);
   if (warming) return;
   warming = true;
   for (const image of cold) {
-    while (input) await wait(100);
+    // Leave the decoder to the cut-in and its follow-up during an ultimate.
+    while (cold.has(image) && (input || main.classList.contains("eclipse"))) await wait(100);
+    if (!cold.has(image)) continue;
     // The image still decodes when it is painted if this fails.
     await image.decode?.().catch(() => {});
     cold.delete(image);
@@ -5334,6 +5485,19 @@ function foePoses(stage) {
     vesper: [[20], "vesper"],
     boss: [[6, 9], "morglan", "ascended"],
   }[stage];
+  // Only the current encounter owns break artwork. Keep the embedded source
+  // for replays, but release detached image elements from earlier fights.
+  for (const [name, entry] of Object.entries(downPoses)) {
+    if (!downs.includes(name)) {
+      entry.image = null;
+    } else if (!entry.image) {
+      const image = new Image();
+      image.decoding = "sync";
+      image.className = "pose down down-" + name;
+      image.src = entry.src;
+      entry.image = image;
+    }
+  }
   return [
     ...poses.map((i) => sprites[i]),
     ...downs.map((name) => downPoses[name].image),
@@ -5409,6 +5573,7 @@ function routeLabel() {
 $("#route").onclick = () => {
   route = route === fullRoute ? shortRoute : fullRoute;
   routeLabel();
+  if (sprites) warm([...heroPoses(), ...foePoses(route[0])]);
 };
 routeLabel();
 function difficultyLabel() {
@@ -5454,10 +5619,6 @@ Promise.all([
   katanaPose("@IAICUT", "sweepCut", 478, 192, 211, 56),
   katanaPose("@IAIHIGH", "cleave", 324, 0, 296, 107),
   pose("@IAICATCH", "catchBlade"),
-  ...Object.entries(downPoses).map(async ([name, entry]) => {
-    entry.image = await pose(entry.src, "down down-" + name);
-    return entry.image;
-  }),
 ])
   .then((x) => {
     sprites = x;
