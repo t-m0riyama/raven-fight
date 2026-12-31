@@ -827,6 +827,9 @@ const beats = {
 };
 function rollRhythm() {
   if (Math.random() >= (sovereign ? 0.5 : (rare?.combo ?? 0.25))) return null;
+  return variedRhythm();
+}
+function variedRhythm() {
   const patterns = ["速溜速", "溜速速", "斬速溜"];
   return patterns[Math.floor(Math.random() * patterns.length)];
 }
@@ -849,6 +852,9 @@ const elusiveMoves = {
 };
 function rollMix() {
   if (!night || Math.random() >= (abyss() ? 0.5 : 0.25)) return null;
+  return mixedRules();
+}
+function mixedRules() {
   const rules = ["dodge", "parry", ["", "dodge", "parry"][Math.floor(Math.random() * 3)]];
   for (let i = 2; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -2506,7 +2512,7 @@ function draw(msg) {
     $("#turn").textContent = (practice.index + 1) + " / " + practice.steps.length;
     $("#wearing").textContent = "固定能力・装備なし";
     if (!busy) {
-      msg = practiceTips[stepNow()];
+      msg = practice.final ? "第" + (practice.index + 1) + "手 / 5　◆　" + advancedTrials[stepNow()][0] : practiceTips[stepNow()];
       if (["strike", "moon", "finish", "break", "hit"].includes(stepNow()))
         $("#intent").textContent = "攻撃の機会";
     }
@@ -5220,7 +5226,7 @@ async function enemyTurn(guarding, counter = false) {
         windup,
         sweep() && j === count - 1,
         danger() ? "reversal" : rules[j],
-        !counter && !elusive && (j === 0 || night) && !danger() && !sweep() && rollFeint(),
+        practice?.advanced ? stepNow() === "feint" : !counter && !elusive && (j === 0 || night) && !danger() && !sweep() && rollFeint(),
         counter ? "" : (elusive ?? ""),
       );
     }
@@ -5625,8 +5631,9 @@ difficultyLabel();
 $("#dojoButton").onclick = dojoMenu;
 $("#leaveDojo").onclick = () => {
   if (busy || !practice) return;
+  const menu = practice.advanced ? advancedMenu : dojoMenu;
   leavePractice();
-  dojoMenu();
+  menu();
 };
 $("#begin").onclick = () => {
   main.classList.remove("opening");

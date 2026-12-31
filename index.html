@@ -4596,6 +4596,16 @@ main.practicing #wearing { color: var(--gold); }
   main.practicing #options { gap: 3px; }
   main.practicing #options button { padding: 5px; }
 }
+#dojo.advanced {
+  background: linear-gradient(155deg, #461425, #100b12 75%);
+  border-color: var(--gold);
+}
+#dojo.advanced #dojoTitle { color: var(--gold); }
+#dojo .trial, #dojo.advanced .primary {
+  background: #63172a;
+  border-color: var(--gold);
+  color: #ffe6ae;
+}
 
     </style>
   </head>
@@ -4888,11 +4898,34 @@ const exams = [
   ["第三試練　ヴェスパー", "vesper", ["shot", "hit"]],
   ["最終試練　モルグラン", "boss", ["jump", "reversal", "finish"]],
 ];
+const advancedTrials = {
+  mix: ["壱・乱舞の見切り", "千変万化", "橙は回避、紫はパリィ、白はどちらでも可。全3撃をしのぐ"],
+  tempo: ["弐・緩急自在", "剣舞の達人", "速と溜の間隔を読み、全3撃をパリィ"],
+  feint: ["参・虚実の境", "心眼", "輪が戻った後、再び縮むのを待って回避かパリィ"],
+  veil: ["肆・朧月", "闇を見通す者", "輪が消えたら音と敵の動きで回避かパリィ"],
+  rush: ["伍・迅雷", "雷光一閃", "輪の急加速に合わせて回避かパリィ"],
+};
+const trialKeys = Object.keys(advancedTrials);
+const trialPassed = key => hasTrophy("dojo-" + key);
+const finalReady = () => trialKeys.every(trialPassed);
+const finalName = "修羅の五番勝負";
+function shuffledTrials() {
+  const order = trialKeys.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
 const practiceAwards = [
   ...lessons.map(([key, name, trophy]) => ["dojo-" + key, trophy, name + "に合格"]),
   ["dojo-master", "月影の剣聖", "卒業試験「月影の試練」に合格"],
+  ...trialKeys.map(key => ["dojo-" + key, advancedTrials[key][1], advancedTrials[key][0] + "に合格"]),
+  ["dojo-final", "修羅の剣聖", finalName + "に合格"],
+  ["dojo-flawless", "無双の境地", finalName + "を判定補助なしで完走"],
 ];
 const practiceTips = {
+  ...Object.fromEntries(trialKeys.map(key => [key, advancedTrials[key][2]])),
   strike: "攻撃 → 輪が重なる瞬間に追撃（Space）",
   dodge: "防御 → 橙の輪は回避（Q）",
   parry: "防御 → 紫の輪はパリィ（E）",
@@ -4913,8 +4946,9 @@ const failures = new Map();
 const stepNow = () => practice.steps[practice.index];
 const learned = i => hasTrophy(practiceAwards[i][0]);
 const qualified = () => lessons.every((_, i) => learned(i));
-function dojoPage(title) {
+function dojoPage(title, advanced = false) {
   $("#dojoTitle").textContent = title;
+  dojo.classList.toggle("advanced", advanced);
   dojoBody.replaceChildren();
   dojo.scrollTop = 0;
 }
@@ -4952,20 +4986,48 @@ function dojoMenu() {
   const stage = unlocked ? (progress.dojoStage || 0) : 0;
   dojoAction(unlocked ? (learned(8) ? "✓ " : "") + exams[stage][0] + "へ" : "全8課題の合格で解放",
     () => brief(8 + stage), "primary").disabled = !unlocked;
+  dojoAction(trialPassed("master") ? "極伝　修羅の試練" : "極伝　卒業試験の合格で解放",
+    advancedMenu, "trial").disabled = !trialPassed("master");
   dojoAction("タイトルへ戻る", () => dojo.close());
   displayDojo();
 }
+function advancedMenu() {
+  dojoPage("極伝　修羅の試練", true);
+  dojoLine("上級修練　" + trialKeys.filter(trialPassed).length + " / 5", "h3");
+  for (const key of trialKeys) {
+    const passed = trialPassed(key);
+    dojoAction((passed ? "✓ " : "◇ ") + advancedTrials[key][0], () => brief(key),
+      passed ? "lesson passed" : "lesson");
+  }
+  dojoAction((trialPassed("final") ? "✓ " : "") + finalName, () => brief("final"), "primary").disabled = !finalReady();
+  if (!finalReady()) dojoLine("上級5課題の合格で五番勝負を解放");
+  dojoLine((trialPassed("flawless") ? "🏆 " : "◇ ") + "無双の境地　判定補助なしで五番勝負を完走", "p", "earned");
+  dojoAction("修練場に戻る", dojoMenu);
+  displayDojo();
+}
 function practiceSpec(id) {
+  if (typeof id === "string") {
+    const final = id === "final";
+    const steps = final ? trialKeys : ["mix", "tempo"].includes(id) ? [id] : [id, id];
+    return { id, advanced: true, final, name: final ? finalName : advancedTrials[id][0],
+      enemyId: "duel", steps, index: 0, results: [], assisted: $("#assist").checked };
+  }
   const [name, enemyId, steps] = id < 8
     ? [lessons[id][1], lessons[id][3], lessons[id][4]] : exams[id - 8];
   return { id, name, enemyId, steps, index: 0, results: [] };
 }
 function brief(id) {
   const spec = practiceSpec(id);
-  dojoPage(spec.name);
+  dojoPage(spec.name, spec.advanced);
   dojoLine("通常戦ランク1相当　◆　HP 150");
   dojoLine("装備・習熟・秘宝は無効。判定補助を使っても合格できます。");
-  if (id < 8) dojoLine([
+  if (spec.advanced) {
+    dojoLine("対 アイン・ウォルフ　◆　防御から迎撃");
+    dojoLine(spec.final ? "全5技を順不同で1回ずつ。変速三連は全段パリィ。ミスで最初から。" :
+      practiceTips[id] + (spec.steps.length === 2 ? "（2回連続）" : ""));
+    dojoLine("🏆 " + (spec.final ? "修羅の剣聖" : advancedTrials[id][1]), "p", "earned");
+    if (spec.final) dojoLine("判定補助 " + (spec.assisted ? "ON" : "OFF") + "　◆　補助なしで完走すると「無双の境地」");
+  } else if (id < 8) dojoLine([
     "白い輪が金の輪に重なったら追撃。3回続けて決めよう。",
     "橙はパリィ不可、紫は回避不可。敵の予告を先に見ておこう。",
     "一撃ごとに輪が出る。全段を受け流すと最後の反撃が3倍になる。",
@@ -4975,17 +5037,22 @@ function brief(id) {
     "本体の位置は毎回変わる。射撃はMPを1使い、行動前に撃てる。",
     "奥義ゲージは満タン。月蝕は3回の入力に成功するほど威力が高まる。",
   ][id]);
-  if (id >= 8) dojoLine("試験 " + (id - 7) + " / 4　◆　失敗してもこの相手から再開");
-  if (id !== 0) spec.steps.forEach((step, i) => dojoLine((i + 1) + ". " + practiceTips[step]));
-  else dojoLine(practiceTips.strike);
+  else dojoLine("試験 " + (id - 7) + " / 4　◆　失敗してもこの相手から再開");
+  if (!spec.advanced) {
+    if (id === 0) dojoLine(practiceTips.strike);
+    else spec.steps.forEach((step, i) => dojoLine((i + 1) + ". " + practiceTips[step]));
+  }
   dojoAction("挑戦する", () => beginPractice(id), "primary");
-  dojoAction("一覧へ戻る", dojoMenu);
+  dojoAction("一覧へ戻る", spec.advanced ? advancedMenu : dojoMenu);
   displayDojo();
 }
 function beginPractice(id) {
-  if (id >= 8 && !qualified()) return;
+  if (typeof id === "string") {
+    if (!trialPassed("master") || (id === "final" && !finalReady())) return;
+  } else if (id >= 8 && !qualified()) return;
   dojo.close();
   practice = { ...practiceSpec(id), mode: mode(), route };
+  if (practice.final) practice.steps = shuffledTrials();
   setMode(0);
   route = fullRoute;
   showTitle();
@@ -5012,6 +5079,10 @@ function leavePractice() {
 function prepareStep() {
   const step = stepNow();
   practice.results = [];
+  if (practice.advanced) {
+    life = max[w];
+    stagger = 0;
+  }
   busy = false;
   delete main.dataset.view;
   resetShot();
@@ -5024,9 +5095,12 @@ function practiceForecast() {
   unavoidable = step === "guard" ? sureMoves.gald : null;
   guardedTurn = drainTurn = false;
   fierceTurn = ["dodge", "parry"].includes(step) ? step : false;
-  rhythm = step === "chain" ? ["斬", "斬", "斬"] : null;
+  rhythm = ["chain", "mix"].includes(step) ? "斬斬斬" : step === "tempo" ? variedRhythm() : null;
+  if (step === "mix") mixed = mixedRules();
+  if (step === "veil" || step === "rush") elusive = step;
 }
 function practiceCommand(i) {
+  if (practice.advanced) return i === 1;
   if (practice.id >= 8) return true;
   const step = stepNow();
   if (step === "shot") return false;
@@ -5053,6 +5127,14 @@ async function practiceTurn(i, before, previousLife) {
   const step = stepNow();
   const results = practice.results;
   const attack = [0, 2, 4, 5].includes(i);
+  if (practice.advanced) {
+    practice.assisted ||= $("#assist").checked;
+    await enemyTurn(true);
+    const bad = results.find(r => r !== "parry" &&
+      (step === "tempo" || !["dodge", "perfectDodge"].includes(r)));
+    if (bad || results.length !== (rhythm ? 3 : 1)) return practiceMiss(bad);
+    return advancePractice();
+  }
   if (step === "strike") {
     if (i !== 0 || results[0] !== "strike") return practiceMiss(results[0]);
   } else if (step === "break") {
@@ -5076,7 +5158,33 @@ async function practiceTurn(i, before, previousLife) {
   previousSkill = i;
   advancePractice();
 }
+document.querySelector("#assist").addEventListener("change", event => {
+  if (practice?.final && event.target.checked) practice.assisted = true;
+});
+function advancedResult(pass, message) {
+  const { id, name, final, assisted, index } = practice;
+  const awards = [id];
+  if (final && !assisted && !$("#assist").checked) awards.push("flawless");
+  const fresh = pass ? practiceAwards.filter(([key]) =>
+    awards.some(a => key === "dojo-" + a) && !hasTrophy(key)) : [];
+  if (fresh.length) {
+    progress.trophies.push(...fresh.map(([key]) => key));
+    save();
+  }
+  leavePractice();
+  dojoPage((pass ? "合格" : "再挑戦") + "　◆　" + name, true);
+  for (const [, award] of fresh) dojoLine("🏆 " + award, "p", "earned");
+  if (message) dojoLine((final ? "第" + (index + 1) + "手　" : "") + message);
+  if (pass && !final) {
+    const next = trialKeys.find(key => !trialPassed(key));
+    dojoAction(next ? "次の課題へ" : "五番勝負へ", () => brief(next || "final"), "primary");
+  }
+  dojoAction("もう一度挑戦", () => beginPractice(id));
+  dojoAction("上級修練に戻る", advancedMenu);
+  displayDojo();
+}
 function practiceResult(pass, message) {
+  if (practice.advanced) return advancedResult(pass, message);
   const { id, name } = practice;
   const awardIndex = id < 8 ? id : 8;
   const fresh = pass && (id < 8 || id === 11) && !learned(awardIndex);
@@ -5932,6 +6040,9 @@ const beats = {
 };
 function rollRhythm() {
   if (Math.random() >= (sovereign ? 0.5 : (rare?.combo ?? 0.25))) return null;
+  return variedRhythm();
+}
+function variedRhythm() {
   const patterns = ["速溜速", "溜速速", "斬速溜"];
   return patterns[Math.floor(Math.random() * patterns.length)];
 }
@@ -5954,6 +6065,9 @@ const elusiveMoves = {
 };
 function rollMix() {
   if (!night || Math.random() >= (abyss() ? 0.5 : 0.25)) return null;
+  return mixedRules();
+}
+function mixedRules() {
   const rules = ["dodge", "parry", ["", "dodge", "parry"][Math.floor(Math.random() * 3)]];
   for (let i = 2; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -7611,7 +7725,7 @@ function draw(msg) {
     $("#turn").textContent = (practice.index + 1) + " / " + practice.steps.length;
     $("#wearing").textContent = "固定能力・装備なし";
     if (!busy) {
-      msg = practiceTips[stepNow()];
+      msg = practice.final ? "第" + (practice.index + 1) + "手 / 5　◆　" + advancedTrials[stepNow()][0] : practiceTips[stepNow()];
       if (["strike", "moon", "finish", "break", "hit"].includes(stepNow()))
         $("#intent").textContent = "攻撃の機会";
     }
@@ -10325,7 +10439,7 @@ async function enemyTurn(guarding, counter = false) {
         windup,
         sweep() && j === count - 1,
         danger() ? "reversal" : rules[j],
-        !counter && !elusive && (j === 0 || night) && !danger() && !sweep() && rollFeint(),
+        practice?.advanced ? stepNow() === "feint" : !counter && !elusive && (j === 0 || night) && !danger() && !sweep() && rollFeint(),
         counter ? "" : (elusive ?? ""),
       );
     }
@@ -10730,8 +10844,9 @@ difficultyLabel();
 $("#dojoButton").onclick = dojoMenu;
 $("#leaveDojo").onclick = () => {
   if (busy || !practice) return;
+  const menu = practice.advanced ? advancedMenu : dojoMenu;
   leavePractice();
-  dojoMenu();
+  menu();
 };
 $("#begin").onclick = () => {
   main.classList.remove("opening");
