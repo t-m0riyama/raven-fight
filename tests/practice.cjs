@@ -189,7 +189,11 @@ const { pathToFileURL } = require("node:url");
       }, key);
     }
     assert.equal(await p.evaluate(() => runTrial("final", 3)), 4);
+    await p.evaluate(() => dojoMenu());
+    assert.equal(await p.innerText("#dojo .trial"), "極伝　修羅の試練");
     assert.equal(await p.evaluate(() => runTrial("final")), 5);
+    await p.evaluate(() => dojoMenu());
+    assert.equal(await p.innerText("#dojo .trial"), "✓ 極伝　修羅の試練");
     assert.deepEqual(await p.evaluate(() => [trialPassed("final"), trialPassed("flawless")]), [true, false]);
     await p.evaluate(async () => {
       $("#assist").checked = false;
@@ -211,6 +215,7 @@ const { pathToFileURL } = require("node:url");
     await p.reload();
     await p.tap("#dojoButton");
     assert.equal(await p.locator("#dojo .passed").count(), 8);
+    assert.equal(await p.innerText("#dojo .trial"), "✓ 極伝　修羅の試練");
     await p.tap("#dojo .trial");
     assert.equal(await p.locator("#dojo .passed").count(), 5);
     assert.match(await p.innerText("#dojo"), /🏆 無双の境地/);
