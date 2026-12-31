@@ -35,6 +35,8 @@ def embedded_image(token: str, source: Path, manifest: dict) -> Path:
     target = webp_path(token)
     if not target.exists() or manifest.get(target.name, {}).get("source") != digest(source):
         raise ValueError(f"{source.name} changed: run python3 tools/optimize_images.py")
+    if token in ("H", "M") and manifest[target.name].get("matte") != 1:
+        raise ValueError("Run tools/optimize_images.py to remove white backgrounds")
     return target
 
 

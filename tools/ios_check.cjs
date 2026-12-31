@@ -43,6 +43,15 @@ async function probe() {
       gaps = [];
       await wait(ms);
       const total = gaps.reduce((a, b) => a + b, 0);
+      if (name === "twin") {
+        // Split by elapsed time without restarting the measurement at phase boundaries.
+        let elapsed = 0;
+        result.twinFrames = Array(6).fill(0);
+        for (const gap of gaps) {
+          elapsed += gap;
+          if (elapsed < ms) result.twinFrames[Math.floor(elapsed / 1000)]++;
+        }
+      }
       result[group][name] = {
         fps: Math.round((gaps.length * 1000) / total),
         worst: Math.round(Math.max(...gaps)),
@@ -80,6 +89,8 @@ async function probe() {
     const twin = eclipse();
     await measure("attack", "twin", 6000);
     await twin;
+    if (document.querySelector(".inkFrame") || getComputedStyle(enemy.querySelector("canvas")).filter.includes("invert"))
+      throw new Error("Impact flash still active after the twin attack");
     await send(result);
   } catch (error) {
     await send({ error: String(error) });
@@ -135,6 +146,7 @@ async function visit(phone, url, answer, video) {
   console.log("video   " + video);
   if (result.error) throw new Error(result.error);
   if (result.reduced) throw new Error("Reduce Motion is on in the Simulator. Turn it off to measure the effects.");
+  console.log("twin frames per second", result.twinFrames);
   const slow = [];
   for (const [group, least] of Object.entries(MIN_FPS)) {
     const all = Object.entries(result[group]);

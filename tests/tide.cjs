@@ -27,8 +27,9 @@ const path = require("node:path");
         paint(ctx, time, quick);
         if (time < 120 || time > 320) return;
         const style = getComputedStyle(ctx.canvas);
+        const scale = ctx.canvas.width / 860;
         if (style.display !== "none" && style.opacity === "1" &&
-            ctx.getImageData(300, 330, 40, 50).data.some(v => v))
+            ctx.getImageData(300 * scale, 330 * scale, 40 * scale, 50 * scale).data.some(v => v))
           splashes.push(hero.dataset.motion);
       };
     });

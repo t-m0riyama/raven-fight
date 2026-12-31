@@ -26,7 +26,7 @@ node tests/run.cjs                   # build, then all tests; add names to run o
 - Each image token must occur exactly once across the three sources, or the build fails. Reuse an image by cloning a sprite in JS, not by repeating its token.
 - Replacement is by plain text in dictionary order, so a longer token must come before its prefix (`@HORIZONTAL` before `@H`).
 - PNGs are the masters. The build embeds `assets/webp/<token>.webp` and checks the source hash in `manifest.json`, so a stale conversion fails the build. `break-*.webp` files are embedded as they are.
-- `レイブン.png` and `モルグラン.png` have a white background that `sprite()` turns into alpha at load time. They must stay lossless.
+- `レイブン.png` and `モルグラン.png` have a white background that `tools/optimize_images.py` converts to alpha with Pillow. They must stay lossless.
 
 ## Deployment
 

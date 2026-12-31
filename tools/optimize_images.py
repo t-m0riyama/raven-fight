@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 sys.dont_write_bytecode = True
 import build  # noqa: E402
 
-# battle.js derives the alpha channel of H and M from their exact RGB values.
+# The two white-backed portraits also require Pillow for matte removal.
 # Saturated fine detail (lava, stained glass) loses color at q95 with 4:2:0 chroma.
 # Near-lossless also shifts alpha, so it is only for the opaque backgrounds.
 LOSSLESS = {"H", "M", "GOLEM", "LAVA", "FIRE"}
@@ -40,15 +40,25 @@ def main() -> None:
         options = options_for(token)
         target = build.webp_path(token)
         entry = {"source": build.digest(source), "options": " ".join(options)}
+        if token in ("H", "M"):
+            entry["matte"] = 1
         manifest[target.name] = entry
         if old.get(target.name) != entry or not target.exists():
             jobs.append((source, target, options))
 
     def convert(job) -> None:
         source, target, options = job
-        subprocess.run(
-            ["cwebp", "-quiet", *options, str(source), "-o", str(target)], check=True
-        )
+        if target.stem in ("h", "m"):
+            from PIL import Image, ImageChops
+            image = Image.open(source).convert("RGB")
+            r, g, b = image.split()
+            minimum = ImageChops.darker(ImageChops.darker(r, g), b)
+            image.putalpha(minimum.point(lambda v: (252 - v) * 3))
+            image.save(target, lossless=True, method=4)
+        else:
+            subprocess.run(
+                ["cwebp", "-quiet", *options, str(source), "-o", str(target)], check=True
+            )
         print(f"{target.name}: {source.stat().st_size:,} -> {target.stat().st_size:,}")
 
     with ThreadPoolExecutor(max_workers=2) as pool:

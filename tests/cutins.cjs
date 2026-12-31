@@ -44,7 +44,9 @@ const { pathToFileURL } = require("node:url");
             assert.deepEqual(result, [twin,true,Number(active && wolf),false]);
             if (active && !wolf) await p.waitForFunction(() => {
               const wave = document.querySelector(".cutinTide");
-              return wave?.getContext("2d").getImageData(430, 100, 100, 170).data.some(v => v);
+              if (!wave) return false;
+              const scale = wave.width / 620;
+              return wave.getContext("2d").getImageData(430 * scale, 100 * scale, 100 * scale, 170 * scale).data.some(v => v);
             }, null, {timeout: 3000});
             if (active && process.env.PREVIEW)
               await p.screenshot({path: `/tmp/cutin-${mobile}-${wolf}-${twin}.jpg`});

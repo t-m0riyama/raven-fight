@@ -26,6 +26,19 @@ const path = require("node:path");
           !!document.querySelector(".parryWave")];
       }), [38, 110, 120, 150, 1, true]);
       await p.waitForFunction(() => !document.querySelector(".combatFx"));
+      assert.deepEqual(await p.evaluate(async () => {
+        main.classList.add("eclipse");
+        const flashing = () => !!document.querySelector("#world > .inkFrame.lunar");
+        impactFrame(false, true, false);
+        const during = flashing();
+        const filtered = getComputedStyle(hero.querySelector("canvas")).filter.includes("invert");
+        await wait(250);
+        const after = flashing();
+        impactFrame(false, true, false);
+        clearImpacts();
+        main.classList.remove("eclipse");
+        return [during, filtered, after, flashing()];
+      }), [true, false, false, false]);
       await p.emulateMedia({ reducedMotion: "reduce" });
       assert.equal(await p.evaluate(() => {
         stagger = 0;

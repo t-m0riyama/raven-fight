@@ -40,6 +40,7 @@
     "source": "911204ecd33211543d9af08bf73d8782bc5c04d0c0ddea3b9feafea41801fb80"
   },
   "h.webp": {
+    "matte": 1,
     "options": "-lossless -m 4",
     "source": "e683c10f8c3285dfc4214cb18851b016ab4e01e6106cfb7cc7a061207b80d402"
   },
@@ -72,6 +73,7 @@
     "source": "cd89d0c6fc8ac7f722c8798afd1de8db079007ab4fcd4ccac8648eb63fca86cd"
   },
   "m.webp": {
+    "matte": 1,
     "options": "-lossless -m 4",
     "source": "8e5505aa9250b999a6f4bbc8ba533ba2e19048ee999a13e2538367d02a2110c1"
   },

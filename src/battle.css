@@ -4327,10 +4327,13 @@ main #enemy > canvas.shockArcs {
   inset: 0;
   z-index: 4;
 }
-#world:has(> .inkFrame) #sky { filter: brightness(.09) grayscale(1); }
-#world:has(> .inkFrame) figure canvas { filter: brightness(0) invert(1) !important; }
+/* Safari can keep a filtered canvas white after the hit. Flash a disposable
+   layer above the fighters instead, leaving their pixels untouched. */
 .inkFrame {
-  background: linear-gradient(-19deg, transparent 48%, currentColor 49.8%, white 50%, currentColor 50.3%, transparent 52%);
+  background:
+    linear-gradient(-19deg, transparent 48%, currentColor 49.8%, white 50%, currentColor 50.3%, transparent 52%),
+    radial-gradient(ellipse at 62% 45%, #fff 0%, #fff4dfad 9%, transparent 38%),
+    #09041db8;
   color: #ff163e;
 }
 .inkFrame.lunar { color: #a30023; }
@@ -4419,4 +4422,63 @@ main.wings:not(.wolfPlayer) #hero > canvas.bladeTide {
   animation: none;
   filter: none;
   mix-blend-mode: screen;
+}
+
+#quality {
+  font: inherit;
+  font-size: max(16px, 1em);
+  padding: 4px 8px;
+}
+main:is([data-quality="standard"], [data-quality="low"]) :is(
+  .rain.near, .weather.wisps, .windParticle:nth-child(even),
+  .heatSparks span:nth-child(even), .soulDust span:nth-child(even)
+),
+main[data-quality="low"] :is(.weather.clouds, .windParticle, .heatSparks span, .rain.far) {
+  display: none;
+}
+main[data-quality="low"] .weather.mist {
+  animation: none;
+}
+
+/* Keep the moving sprites off large filter surfaces during camera zooms. */
+main:is([data-quality="standard"], [data-quality="low"]):not([data-heat="hot"], [data-heat="max"]) #hero.striking .pose {
+  filter: none;
+}
+/* Freeze only the backdrop while the ultimate owns the camera. */
+main.eclipse:is([data-quality="standard"], [data-quality="low"]) #sky,
+main.eclipse:is([data-quality="standard"], [data-quality="low"]) #sky :is(.weather, .windParticle, .rain),
+main.eclipse:is([data-quality="standard"], [data-quality="low"]) #sky::before,
+main.eclipse:is([data-quality="standard"], [data-quality="low"]) #sky::after {
+  animation-play-state: paused;
+}
+main.eclipse:is([data-quality="standard"], [data-quality="low"]) figure svg.trail {
+  filter: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+  paint-order: stroke;
+}
+
+/* In portrait, fold the outer crop into each panel instead of nesting masks. */
+@media (max-aspect-ratio: 1/1) {
+  main:is([data-quality="standard"], [data-quality="low"]) #cut.duet {
+    clip-path: none;
+    background: transparent;
+  }
+  main:is([data-quality="standard"], [data-quality="low"]) #cut.duet .portrait:first-child {
+    clip-path: polygon(0 12%, 100% 2%, 100% 39%, 0 61%);
+  }
+  main:is([data-quality="standard"], [data-quality="low"]) #cut.duet .portrait:nth-child(2) {
+    clip-path: polygon(0 61%, 100% 39%, 100% 88%, 0 98%);
+  }
+  main:is([data-quality="standard"], [data-quality="low"]) #cut.duet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #ffdb84;
+    clip-path: polygon(0 61%, 100% 39%, 100% 39.3%, 0 61.3%);
+    z-index: 1;
+  }
+  main:is([data-quality="standard"], [data-quality="low"]) #cut.duet span {
+    z-index: 2;
+  }
 }
