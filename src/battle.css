@@ -4589,3 +4589,13 @@ main.practicing #wearing { color: var(--gold); }
   main.practicing #options { gap: 3px; }
   main.practicing #options button { padding: 5px; }
 }
+#dojo.advanced {
+  background: linear-gradient(155deg, #461425, #100b12 75%);
+  border-color: var(--gold);
+}
+#dojo.advanced #dojoTitle { color: var(--gold); }
+#dojo .trial, #dojo.advanced .primary {
+  background: #63172a;
+  border-color: var(--gold);
+  color: #ffe6ae;
+}

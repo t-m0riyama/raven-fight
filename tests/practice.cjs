@@ -18,7 +18,7 @@ const { pathToFileURL } = require("node:url");
     await p.goto(pathToFileURL(require.resolve("../index.html")).href);
     await p.waitForSelector("#dojoButton:enabled", { timeout: 10000 });
     await p.tap("#dojoButton");
-    assert.equal(await p.locator("#dojo button:disabled").count(), 1);
+    assert.equal(await p.locator("#dojo button:disabled").count(), 2);
     if (process.env.PREVIEW) await p.screenshot({ path: "/tmp/dojo.jpg" });
     await p.locator("#dojo .lesson").first().tap();
     await p.tap("#dojo .primary");
@@ -153,6 +153,52 @@ const { pathToFileURL } = require("node:url");
         if (id >= 8) assert.equal(state[2], (id - 8 + Number(!fail)) % 4);
       }
     }
+    await p.evaluate(async () => {
+      beginPractice("final");
+      if (practice) throw Error("Final unlocked too early");
+      beginPractice("tempo");
+      answers = ["dodge", "parry", "parry"];
+      await act(1);
+      if (trialPassed("tempo")) throw Error("Dodge accepted for tempo");
+      window.runTrial = async (id, failAt = -1, toggle = false) => {
+        beginPractice(id);
+        if (!practice || new Set(practice.steps).size !== (id === "final" ? 5 : 1))
+          throw Error("Invalid trial " + id);
+        if (toggle) {
+          $("#assist").click();
+          $("#assist").click();
+        }
+        let count = 0;
+        while (practice && count < 5) {
+          const key = stepNow();
+          answers = key === "mix" ? mixed.map(rule => rule || "parry")
+            : key === "tempo" ? ["parry", "parry", "parry"] : ["dodge"];
+          if (count++ === failAt) answers[answers.length - 1] = null;
+          await act(1);
+        }
+        if (practice || !$("#dojoTitle").textContent.startsWith(failAt < 0 ? "合格" : "再挑戦"))
+          throw Error(id + " " + count + " " + dojo.textContent);
+        return count;
+      };
+    });
+    for (const key of ["mix", "tempo", "feint", "veil", "rush"]) {
+      await p.evaluate(async key => {
+        await runTrial(key, 0);
+        await runTrial(key);
+        if (!trialPassed(key)) throw Error(key);
+      }, key);
+    }
+    assert.equal(await p.evaluate(() => runTrial("final", 3)), 4);
+    assert.equal(await p.evaluate(() => runTrial("final")), 5);
+    assert.deepEqual(await p.evaluate(() => [trialPassed("final"), trialPassed("flawless")]), [true, false]);
+    await p.evaluate(async () => {
+      $("#assist").checked = false;
+      await runTrial("final", -1, true);
+      if (trialPassed("flawless")) throw Error("Assist ignored");
+      await runTrial("final");
+      await runTrial("final");
+    });
+    assert.equal(await p.evaluate(() => progress.trophies.length), 16);
     assert.ok(
       await p.evaluate(() => {
         sessionStorage.setItem("checkpoint", window.checkpoint);
@@ -165,6 +211,10 @@ const { pathToFileURL } = require("node:url");
     await p.reload();
     await p.tap("#dojoButton");
     assert.equal(await p.locator("#dojo .passed").count(), 8);
+    await p.tap("#dojo .trial");
+    assert.equal(await p.locator("#dojo .passed").count(), 5);
+    assert.match(await p.innerText("#dojo"), /🏆 無双の境地/);
+    await p.locator("#dojo button").last().tap();
     await p.locator("#dojo button").last().tap();
     await p.tap("#trophies");
     assert.match(await p.innerText("#trophyList"), /🏆 月影の剣聖/);
